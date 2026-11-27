@@ -1,0 +1,46 @@
+/* Citas_paciente — Tokenized for Light & Dark modes */
+.calendario-reprogramacion {
+    width: 220px;
+    max-width: 100%;
+    border: 1.5px solid var(--vz-primary-border);
+    border-radius: var(--vz-radius-md);
+    color: var(--vz-text);
+    background-color: var(--vz-surface);
+}
+
+.calendario-reprogramacion:focus {
+    border-color: var(--vz-primary);
+    box-shadow: var(--vz-focus-ring);
+}
+
+.calendario-reprogramacion::-webkit-calendar-picker-indicator {
+    background-color: var(--vz-primary-soft);
+    border-radius: var(--vz-radius-sm);
+    padding: 6px;
+    cursor: pointer;
+    opacity: 1;
+}
+
+.calendario-reprogramacion::-webkit-calendar-picker-indicator:hover {
+    background-color: var(--vz-primary-border);
+}
+
+.horario-reprogramacion {
+    min-height: 48px;
+    border-radius: var(--vz-radius-md);
+    font-variant-numeric: tabular-nums;
+}
+
+.horario-reprogramacion.horario-ocupado:disabled {
+    background-color: var(--vz-surface-subtle);
+    border: 1px solid var(--vz-border);
+    color: var(--vz-text-muted);
+    opacity: 0.75;
+    cursor: not-allowed;
+}
+
+@media (max-width: 575.98px) {
+    .calendario-reprogramacion {
+        width: 100%;
+    }
+}

@@ -1,0 +1,28 @@
+<div class="vz-form-field @CssClass">
+    <label class="form-label" for="@For">
+        @Label
+        @if (Required)
+        {
+            <span class="vz-required-mark" aria-hidden="true">*</span>
+        }
+    </label>
+    @ChildContent
+    @if (!string.IsNullOrWhiteSpace(HelpText))
+    {
+        <div class="form-text">@HelpText</div>
+    }
+    @if (ValidationContent is not null)
+    {
+        @ValidationContent
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string For { get; set; } = "";
+    [Parameter] public bool Required { get; set; }
+    [Parameter] public string? HelpText { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? ValidationContent { get; set; }
+    [Parameter] public string? CssClass { get; set; }
+}

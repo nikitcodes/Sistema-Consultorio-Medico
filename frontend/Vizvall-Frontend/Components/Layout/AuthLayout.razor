@@ -1,0 +1,73 @@
+@inherits LayoutComponentBase
+@inject IJSRuntime JS
+
+<div class="min-vh-100 d-flex flex-column justify-content-center align-items-center auth-wrapper p-3 position-relative">
+
+    <div class="position-fixed top-0 end-0 p-3 p-md-4 z-3">
+        <button class="btn btn-sm vz-theme-toggle d-flex align-items-center gap-2 rounded-pill px-3 py-1 shadow-sm"
+                type="button"
+                @onclick="ToggleTheme"
+                title="@(isDarkMode ? "Cambiar a modo claro" : "Cambiar a modo oscuro")"
+                aria-label="Alternar tema de la página">
+            @if (isDarkMode)
+            {
+                <i class="bi bi-sun-fill text-warning fs-6"></i>
+                <span class="small fw-semibold">Modo Claro</span>
+            }
+            else
+            {
+                <i class="bi bi-moon-stars-fill text-primary fs-6"></i>
+                <span class="small fw-semibold">Modo Oscuro</span>
+            }
+        </button>
+    </div>
+
+    <div class="text-center mb-4">
+        <div class="auth-brand-mark">
+            <VizvallLogo Width="44" Height="36" OnDark="false" />
+        </div>
+        <h2 class="auth-brand-title">VIZVALL</h2>
+        <p class="auth-brand-sub mb-0">Centro Médico &amp; Especialidades</p>
+    </div>
+    <div class="auth-container">
+        @Body
+    </div>
+</div>
+
+@code {
+    private bool isDarkMode = false;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                var theme = await JS.InvokeAsync<string>("Vizvall.getTheme");
+                var currentIsDark = theme == "dark";
+                if (isDarkMode != currentIsDark)
+                {
+                    isDarkMode = currentIsDark;
+                    StateHasChanged();
+                }
+            }
+            catch
+            {
+                
+            }
+        }
+    }
+
+    private async Task ToggleTheme()
+    {
+        try
+        {
+            var nextTheme = await JS.InvokeAsync<string>("Vizvall.toggleTheme");
+            isDarkMode = nextTheme == "dark";
+        }
+        catch
+        {
+            isDarkMode = !isDarkMode;
+        }
+    }
+}

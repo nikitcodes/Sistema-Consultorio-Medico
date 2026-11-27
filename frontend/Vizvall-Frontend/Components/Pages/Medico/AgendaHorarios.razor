@@ -1,0 +1,708 @@
+@page "/medico/agenda"
+@attribute [Authorize(Roles = "MEDICO")]
+@layout MainLayout
+@inject NavigationManager NavManager
+@inject IJSRuntime JS
+@inject UserSessionService UserSession
+
+<PageTitle>Agenda y Horarios - Vizvall</PageTitle>
+
+<div class="card">
+    <div class="card-header py-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h1 class="h5 fw-bold mb-0">Agenda y Disponibilidad Médica</h1>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a href="/medico/agenda/generar" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-lightning-charge-fill" aria-hidden="true"></i>Generar franjas
+                </a>
+                
+
+                <div class="btn-group btn-group-sm" role="group" aria-label="Cambiar vista de agenda">
+                    <button type="button" class="btn @(vistaActual == "mes" ? "btn-primary" : "btn-outline-secondary")" @onclick='() => CambiarVista("mes")'>Mes</button>
+                    <button type="button" class="btn @(vistaActual == "semana" ? "btn-primary" : "btn-outline-secondary")" @onclick='() => CambiarVista("semana")'>Semana</button>
+                    <button type="button" class="btn @(vistaActual == "dia" ? "btn-primary" : "btn-outline-secondary")" @onclick='() => CambiarVista("dia")'>Día</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Navegar fechas">
+                <button type="button" class="btn btn-outline-secondary" @onclick="PeriodoAnterior">
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i> Anterior
+                </button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="IrHoy">Hoy</button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="PeriodoSiguiente">
+                    Siguiente <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <div class="fw-bold text-secondary text-uppercase small vz-tabular">
+                @ObtenerTituloRango()
+            </div>
+        </div>
+    </div>
+
+    <div class="card-body">
+        @if (!string.IsNullOrEmpty(mensajeAviso))
+        {
+            <div class="alert alert-info alert-dismissible fade show" role="alert">
+                @mensajeAviso
+                <button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => mensajeAviso = null"></button>
+            </div>
+        }
+
+        @if (horariosTodos == null)
+        {
+            <Skeleton Variant="table" Rows="6" Columns="4" AriaLabel="Cargando agenda..." />
+        }
+        else
+        {
+            @if (vistaActual == "dia")
+            {
+                var slotsActivos = ObtenerSlotsHorarios();
+                <div class="vz-agenda-timeline">
+                    @foreach (var slot in slotsActivos)
+                    {
+                        var franjasEnEsteSlot = horariosMostrados
+                            .Where(h => !string.IsNullOrEmpty(h.HoraInicio) && h.HoraInicio.StartsWith(slot))
+                            .ToList();
+
+                        <div class="row g-2 align-items-center vz-agenda-row mx-0">
+                            <div class="col-md-2 col-3 text-secondary fw-bold border-end text-center vz-tabular">
+                                <span>@slot</span>
+                            </div>
+                            <div class="col-md-10 col-9">
+                                @if (franjasEnEsteSlot.Any())
+                                {
+                                    <div class="d-flex flex-wrap gap-2">
+                                        @foreach (var horario in franjasEnEsteSlot)
+                                        {
+                                            <div class="vz-agenda-slot d-flex justify-content-between align-items-center @(horario.EstaReservado ? "vz-agenda-slot--reserved" : "")">
+
+                                                <div class="flex-grow-1 vz-min-w-0 @(horario.EstaReservado ? "vz-cursor-pointer" : "vz-cursor-default")"
+                                                     @onclick="() => SeleccionarParaDetalle(horario)"
+                                                     data-bs-toggle="@(horario.EstaReservado ? "modal" : "")"
+                                                     data-bs-target="@(horario.EstaReservado ? "#modalDetalleCita" : "")">
+
+                                                    <div class="fw-bold small vz-tabular">
+                                                        <i class="bi bi-clock me-1" aria-hidden="true"></i>@horario.HoraInicio - @ObtenerHoraFin(horario)
+                                                    </div>
+
+                                                    @if (horario.EstaReservado)
+                                                    {
+                                                        <div class="vz-agenda-slot__patient text-truncate">
+                                                            <i class="bi bi-person-fill me-1" aria-hidden="true"></i>@ObtenerNombrePaciente(horario)
+                                                        </div>
+                                                        <div class="vz-agenda-slot__dni vz-tabular">
+                                                            <i class="bi bi-card-heading me-1" aria-hidden="true"></i>DNI: @ObtenerDniPaciente(horario)
+                                                        </div>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="badge bg-secondary-subtle mt-1">Libre</span>
+                                                    }
+                                                </div>
+
+                                                <div class="btn-group-vertical btn-group-sm ms-2">
+                                                    <a href="/medico/agenda/@horario.IdHorario/editar"
+                                                       class="btn btn-outline-secondary btn-sm py-0 px-2 mb-1"
+                                                       title="Editar"
+                                                       aria-label="Editar franja @horario.HoraInicio"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                                                    <button type="button"
+                                                            class="btn btn-outline-danger btn-sm py-0 px-2"
+                                                            @onclick="() => PrepararEliminacion(horario.IdHorario)"
+                                                            data-bs-toggle="modal" data-bs-target="#modalEliminarAgenda"
+                                                            title="Borrar"
+                                                            aria-label="Eliminar franja @horario.HoraInicio"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                                                </div>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="text-muted fst-italic small">Disponible / Sin registro</span>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else if (vistaActual == "semana")
+            {
+                var diasSemana = ObtenerDiasDeLaSemana(fechaReferencia);
+                var slotsActivos = ObtenerSlotsHorarios();
+                <div class="table-responsive">
+                    <table class="table table-bordered align-middle text-center small vz-agenda-week-table">
+                        <thead>
+                            <tr>
+                                <th class="vz-col-hour">Hora</th>
+                                @foreach (var dia in diasSemana)
+                                {
+                                    <th>@dia.ToString("dddd") <br /><span class="fw-normal vz-tabular">@dia.ToString("dd/MM")</span></th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var slot in slotsActivos)
+                            {
+                                <tr>
+                                    <td class="fw-bold text-secondary vz-tabular">@slot</td>
+                                    @foreach (var dia in diasSemana)
+                                    {
+                                        string fechaStr = dia.ToString("yyyy-MM-dd");
+                                        var franjasDiaSlot = horariosMostrados
+                                            .Where(h => ((h.Fecha != null && h.Fecha.StartsWith(fechaStr)) || (h.FechaParsed != default && h.FechaParsed == DateOnly.FromDateTime(dia))) && !string.IsNullOrEmpty(h.HoraInicio) && h.HoraInicio.StartsWith(slot))
+                                            .ToList();
+
+                                        <td class="p-1 vz-agenda-week-cell">
+                                            @foreach (var h in franjasDiaSlot)
+                                            {
+                                                <div class="vz-agenda-week-item @(h.EstaReservado ? "vz-agenda-week-item--reserved vz-cursor-pointer" : "vz-cursor-default")"
+                                                     @onclick="() => { if (h.EstaReservado) SeleccionarParaDetalle(h); }"
+                                                     data-bs-toggle="@(h.EstaReservado ? "modal" : "")"
+                                                     data-bs-target="@(h.EstaReservado ? "#modalDetalleCita" : "")">
+
+                                                    <strong class="vz-tabular">@h.HoraInicio</strong>
+                                                    @if (h.EstaReservado)
+                                                    {
+                                                        <div class="text-truncate fw-bold">@ObtenerNombrePaciente(h)</div>
+                                                        <div class="text-truncate text-muted vz-tabular">DNI: @ObtenerDniPaciente(h)</div>
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="text-muted">Libre</div>
+                                                    }
+                                                </div>
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else if (vistaActual == "mes")
+            {
+                var diasMesGrid = ObtenerMatrizMes(fechaReferencia);
+                <div class="table-responsive">
+                    <table class="table table-bordered text-center align-middle vz-agenda-month-table">
+                        <thead class="small">
+                            <tr>
+                                <th>Lunes</th>
+                                <th>Martes</th>
+                                <th>Miércoles</th>
+                                <th>Jueves</th>
+                                <th>Viernes</th>
+                                <th>Sábado</th>
+                                <th>Domingo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var semana in diasMesGrid)
+                            {
+                                <tr>
+                                    @foreach (var dia in semana)
+                                    {
+                                        bool esMesActual = dia.Month == fechaReferencia.Month;
+                                        string fechaStr = dia.ToString("yyyy-MM-dd");
+                                        var franjasDia = horariosTodos
+                                            .Where(h => (h.Fecha != null && h.Fecha.StartsWith(fechaStr)) || (h.FechaParsed != default && h.FechaParsed == DateOnly.FromDateTime(dia)))
+                                            .OrderBy(h => h.HoraInicio)
+                                            .ToList();
+                                        int totalFranjas = franjasDia.Count;
+
+                                        <td class="p-1 vz-agenda-month-cell @(esMesActual ? "" : "vz-agenda-month-cell--muted")">
+                                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-bold vz-tabular @(dia.Date == DateTime.Today ? "badge bg-primary text-white rounded-circle px-2" : "")" @onclick="() => IrADia(dia)">@dia.Day</button>
+                                                @if (totalFranjas > 0)
+                                                {
+                                                    <span class="badge bg-secondary-subtle vz-tabular">@totalFranjas franjas</span>
+                                                }
+                                            </div>
+
+                                            <div class="vz-agenda-month-list">
+                                                @foreach (var f in franjasDia)
+                                                {
+                                                    if (f.EstaReservado)
+                                                    {
+                                                        <div class="vz-agenda-month-chip vz-agenda-month-chip--reserved vz-cursor-pointer"
+                                                             @onclick="() => SeleccionarParaDetalle(f)"
+                                                             data-bs-toggle="modal"
+                                                             data-bs-target="#modalDetalleCita"
+                                                             title="@ObtenerNombrePaciente(f) (DNI: @ObtenerDniPaciente(f))">
+                                                            <i class="bi bi-clock me-1" aria-hidden="true"></i><span class="vz-tabular">@f.HoraInicio</span>
+                                                            <br />
+                                                            <span class="fw-bold">@ObtenerNombrePaciente(f)</span>
+                                                            <br />
+                                                            <span class="text-muted vz-tabular">DNI: @ObtenerDniPaciente(f)</span>
+                                                        </div>
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="vz-agenda-month-chip vz-cursor-pointer"
+                                                             @onclick="() => IrADia(dia)">
+                                                            <i class="bi bi-clock me-1" aria-hidden="true"></i><span class="vz-tabular">@f.HoraInicio</span> - Libre
+                                                        </div>
+                                                    }
+                                                }
+                                            </div>
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+<div class="modal fade" id="modalDetalleCita" tabindex="-1" aria-labelledby="modalDetalleCitaLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 id="modalDetalleCitaLabel" class="modal-title fw-bold"><i class="bi bi-calendar-check me-2 text-primary" aria-hidden="true"></i>Detalles de la Cita Médica</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                @if (horarioSeleccionado != null)
+                {
+                    var cita = citaSeleccionada ?? ObtenerCitaAsociada(horarioSeleccionado);
+                    <ul class="list-group list-group-flush">
+                        @if (cita != null && !string.IsNullOrWhiteSpace(cita.CodigoCita))
+                        {
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="fw-semibold text-secondary">Código de Cita:</span>
+                                <span class="badge bg-primary-subtle vz-tabular">@cita.CodigoCita</span>
+                            </li>
+                        }
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span class="fw-semibold text-secondary">Paciente:</span>
+                            <span class="fw-bold">@(cita?.Paciente?.NombreCompleto ?? ObtenerNombrePaciente(horarioSeleccionado))</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span class="fw-semibold text-secondary">DNI del Paciente:</span>
+                            <span class="fw-bold vz-tabular">@(cita?.Paciente?.Dni ?? ObtenerDniPaciente(horarioSeleccionado))</span>
+                        </li>
+                        @if (cita?.ServicioMedico != null)
+                        {
+                            <li class="list-group-item d-flex justify-content-between">
+                                <span class="fw-semibold text-secondary">Servicio / Especialidad:</span>
+                                <span>@(cita.ServicioMedico.Nombre ?? "Consulta Médica")</span>
+                            </li>
+                        }
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span class="fw-semibold text-secondary">Fecha:</span>
+                            <span class="vz-tabular">@(horarioSeleccionado.FechaParsed != default ? horarioSeleccionado.FechaParsed.ToString("dd/MM/yyyy") : horarioSeleccionado.Fecha)</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span class="fw-semibold text-secondary">Horario de Atención:</span>
+                            <span class="vz-tabular">@(cita != null && !string.IsNullOrEmpty(cita.HoraCita) ? $"{cita.HoraCita} (Franja: {horarioSeleccionado.HoraInicio} - {ObtenerHoraFin(horarioSeleccionado)})" : $"{horarioSeleccionado.HoraInicio} - {ObtenerHoraFin(horarioSeleccionado)}")</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <span class="fw-semibold text-secondary">Estado de la Cita:</span>
+                            <EstadoBadge Estado="@(cita?.EstadoCita ?? "RESERVADA")" />
+                        </li>
+                        @if (cita?.Pago != null)
+                        {
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                <span class="fw-semibold text-secondary">Estado Pago:</span>
+                                <span class="badge bg-info-subtle vz-tabular">@(cita.Pago.EstadoPago ?? "PAGADO") (S/ @cita.Pago.MontoTotal.ToString("F2"))</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+            <div class="modal-footer">
+                @{
+                    var cFinal = citaSeleccionada ?? (horarioSeleccionado != null ? ObtenerCitaAsociada(horarioSeleccionado) : null);
+                }
+                @if (cFinal != null)
+                {
+                    <button type="button" class="btn @(cFinal.EstadoCita == "ATENDIDA" ? "btn-warning" : "btn-primary") btn-sm" data-bs-dismiss="modal" @onclick="() => IrAAtencion(cFinal.IdCita)">
+                        @if (cFinal.EstadoCita == "ATENDIDA")
+                        {
+                            <i class="bi bi-pencil-square" aria-hidden="true"></i><span>Editar Atención</span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-stethoscope" aria-hidden="true"></i><span>Registrar Atención</span>
+                        }
+                    </button>
+                }
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalEliminarAgenda" tabindex="-1" aria-labelledby="modalEliminarAgendaLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 id="modalEliminarAgendaLabel" class="modal-title fw-bold">Confirmar Eliminación</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">¿Desea eliminar esta franja horaria? Esta acción no se puede deshacer.</div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-danger" data-bs-dismiss="modal" @onclick="EliminarHorario">Eliminar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private HorarioPlantillaRestService servicio = new();
+    private CitaMedicaRestService servicioCitas = new();
+
+    private List<HorarioDisponibilidadDto>? horariosTodos;
+    private List<CitaMedicaDto>? citasTodas;
+    private List<HorarioDisponibilidadDto> horariosMostrados = new();
+
+    private string vistaActual = "dia"; // "mes", "semana", "dia"
+    private DateTime fechaReferencia = DateTime.Today;
+    private int idAEliminar;
+    private HorarioDisponibilidadDto? horarioSeleccionado;
+    private CitaMedicaDto? citaSeleccionada;
+    private string? mensajeAviso;
+
+    private List<string> franjas30Min = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        GenerarFranjas30Minutos();
+        await CargarHorarios();
+    }
+
+    private void GenerarFranjas30Minutos()
+    {
+        franjas30Min.Clear();
+        for (int hora = 8; hora < 18; hora++)
+        {
+            franjas30Min.Add($"{hora:D2}:00");
+            franjas30Min.Add($"{hora:D2}:30");
+        }
+    }
+
+    private List<string> ObtenerSlotsHorarios()
+    {
+        var slots = new HashSet<string>(franjas30Min);
+        foreach (var h in horariosMostrados)
+        {
+            if (!string.IsNullOrWhiteSpace(h.HoraInicio) && h.HoraInicio.Length >= 5)
+            {
+                slots.Add(h.HoraInicio.Substring(0, 5));
+            }
+        }
+        return slots.OrderBy(s => s, StringComparer.Ordinal).ToList();
+    }
+
+    private static string ObtenerHoraFin(HorarioDisponibilidadDto horario)
+    {
+        if (!string.IsNullOrWhiteSpace(horario.HoraFin))
+            return horario.HoraFin;
+
+        if (!string.IsNullOrWhiteSpace(horario.HoraInicio) && TimeOnly.TryParse(horario.HoraInicio, out var inicio))
+            return inicio.AddMinutes(30).ToString("HH:mm:ss");
+
+        return "—";
+    }
+
+    private static string ObtenerBadgeEstado(string? estado) => estado switch
+    {
+        "CONFIRMADA" => "bg-primary",
+        "TRIAJE_REALIZADO" => "bg-info text-dark",
+        "ATENDIDA" => "bg-success",
+        "CANCELADA" => "bg-danger",
+        "REPROGRAMADA" => "bg-warning text-dark",
+        _ => "bg-success"
+    };
+
+    private async Task CargarHorarios()
+    {
+        if (UserSession.PersonaId is not int medicoId || medicoId <= 0)
+        {
+            horariosTodos = new();
+            citasTodas = new();
+            ActualizarFiltroVista();
+            return;
+        }
+
+        try
+        {
+            var tareaHorarios = servicio.ListarAsync();
+            var tareaCitas = servicioCitas.ListarAsync();
+            await Task.WhenAll(tareaHorarios, tareaCitas);
+
+            horariosTodos = (await tareaHorarios)?.Where(h => h.Medico?.Id == medicoId).ToList() ?? new();
+            citasTodas = (await tareaCitas)?.Where(c => c.Medico?.Id == medicoId).ToList() ?? new();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al cargar datos de agenda: {ex.Message}");
+            horariosTodos = (await servicio.ListarAsync())?.Where(h => h.Medico?.Id == medicoId).ToList() ?? new();
+            try { citasTodas = (await servicioCitas.ListarAsync())?.Where(c => c.Medico?.Id == medicoId).ToList() ?? new(); } catch { }
+        }
+        ActualizarFiltroVista();
+    }
+
+    private CitaMedicaDto? ObtenerCitaAsociada(HorarioDisponibilidadDto h)
+    {
+        if (citasTodas == null || !h.EstaReservado) return null;
+
+        string fechaH = h.FechaParsed != default
+            ? h.FechaParsed.ToString("yyyy-MM-dd")
+            : (!string.IsNullOrEmpty(h.Fecha) && h.Fecha.Length >= 10 ? h.Fecha.Substring(0, 10) : (h.Fecha ?? ""));
+
+        TimeOnly.TryParse(h.HoraInicio, out var tInicio);
+        TimeOnly.TryParse(h.HoraFin, out var tFin);
+        if (tFin <= tInicio)
+        {
+            tFin = tInicio.AddHours(4);
+        }
+
+        int? medicoIdH = h.Medico?.Id;
+
+        var cita = citasTodas.FirstOrDefault(c =>
+        {
+            if (c.EstadoCita == "CANCELADA") return false;
+
+            string fechaC = !string.IsNullOrEmpty(c.FechaCita) && c.FechaCita.Length >= 10
+                ? c.FechaCita.Substring(0, 10)
+                : (c.FechaCita ?? "");
+
+            if (!string.Equals(fechaH, fechaC, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            if (medicoIdH.HasValue && medicoIdH.Value > 0 && c.Medico?.Id > 0 && medicoIdH.Value != c.Medico.Id)
+                return false;
+
+            if (TimeOnly.TryParse(c.HoraCita, out var tCita))
+            {
+                return tCita >= tInicio && tCita <= tFin;
+            }
+
+            return true;
+        });
+
+        if (cita == null)
+        {
+            cita = citasTodas.FirstOrDefault(c =>
+            {
+                if (c.EstadoCita == "CANCELADA") return false;
+
+                string fechaC = !string.IsNullOrEmpty(c.FechaCita) && c.FechaCita.Length >= 10
+                    ? c.FechaCita.Substring(0, 10)
+                    : (c.FechaCita ?? "");
+
+                if (!string.Equals(fechaH, fechaC, StringComparison.OrdinalIgnoreCase))
+                    return false;
+
+                if (medicoIdH.HasValue && medicoIdH.Value > 0 && c.Medico?.Id > 0)
+                {
+                    return medicoIdH.Value == c.Medico.Id;
+                }
+
+                return true;
+            });
+        }
+
+        return cita;
+    }
+
+    private string ObtenerNombrePaciente(HorarioDisponibilidadDto h)
+    {
+        var cita = ObtenerCitaAsociada(h);
+        if (cita?.Paciente != null && !string.IsNullOrWhiteSpace(cita.Paciente.NombreCompleto))
+        {
+            return cita.Paciente.NombreCompleto;
+        }
+        return "Paciente Reservado";
+    }
+
+    private string ObtenerDniPaciente(HorarioDisponibilidadDto h)
+    {
+        var cita = ObtenerCitaAsociada(h);
+        if (cita?.Paciente != null && !string.IsNullOrWhiteSpace(cita.Paciente.Dni))
+        {
+            return cita.Paciente.Dni;
+        }
+        return "S/D";
+    }
+
+    private void CambiarVista(string vista)
+    {
+        vistaActual = vista;
+        ActualizarFiltroVista();
+    }
+
+    private void ActualizarFiltroVista()
+    {
+        if (horariosTodos == null)
+        {
+            horariosMostrados = new();
+            return;
+        }
+
+        var query = horariosTodos.AsEnumerable();
+
+        if (vistaActual == "dia")
+        {
+            string fStr = fechaReferencia.ToString("yyyy-MM-dd");
+            query = query.Where(h => (h.Fecha != null && h.Fecha.StartsWith(fStr)) ||
+                                     (h.FechaParsed != default && h.FechaParsed == DateOnly.FromDateTime(fechaReferencia)));
+        }
+        else if (vistaActual == "semana")
+        {
+            var inicioSemana = ObtenerInicioSemana(fechaReferencia);
+            var finSemana = inicioSemana.AddDays(6);
+            query = query.Where(h =>
+            {
+                DateTime? d = ObtenerFechaDateTime(h);
+                return d.HasValue && d.Value.Date >= inicioSemana && d.Value.Date <= finSemana;
+            });
+        }
+        else if (vistaActual == "mes")
+        {
+            query = query.Where(h =>
+            {
+                DateTime? d = ObtenerFechaDateTime(h);
+                return d.HasValue && d.Value.Year == fechaReferencia.Year && d.Value.Month == fechaReferencia.Month;
+            });
+        }
+
+        horariosMostrados = query.OrderBy(h => h.FechaParsed).ThenBy(h => h.HoraInicio).ToList();
+    }
+
+    private DateTime? ObtenerFechaDateTime(HorarioDisponibilidadDto h)
+    {
+        if (h.FechaParsed != default)
+            return h.FechaParsed.ToDateTime(TimeOnly.MinValue);
+        if (!string.IsNullOrEmpty(h.Fecha) && DateTime.TryParse(h.Fecha.Substring(0, Math.Min(10, h.Fecha.Length)), out DateTime dt))
+            return dt;
+        return null;
+    }
+
+    private void PeriodoAnterior()
+    {
+        if (vistaActual == "dia") fechaReferencia = fechaReferencia.AddDays(-1);
+        else if (vistaActual == "semana") fechaReferencia = fechaReferencia.AddDays(-7);
+        else if (vistaActual == "mes") fechaReferencia = fechaReferencia.AddMonths(-1);
+        ActualizarFiltroVista();
+    }
+
+    private void PeriodoSiguiente()
+    {
+        if (vistaActual == "dia") fechaReferencia = fechaReferencia.AddDays(1);
+        else if (vistaActual == "semana") fechaReferencia = fechaReferencia.AddDays(7);
+        else if (vistaActual == "mes") fechaReferencia = fechaReferencia.AddMonths(1);
+        ActualizarFiltroVista();
+    }
+
+    private void IrHoy()
+    {
+        fechaReferencia = DateTime.Today;
+        ActualizarFiltroVista();
+    }
+
+    private void IrADia(DateTime dia)
+    {
+        fechaReferencia = dia;
+        vistaActual = "dia";
+        ActualizarFiltroVista();
+    }
+
+    private void SeleccionarParaDetalle(HorarioDisponibilidadDto horario)
+    {
+        horarioSeleccionado = horario;
+        citaSeleccionada = ObtenerCitaAsociada(horario);
+    }
+
+    private string ObtenerTituloRango()
+    {
+        if (vistaActual == "dia") return fechaReferencia.ToString("dddd, dd 'de' MMMM yyyy");
+        if (vistaActual == "semana")
+        {
+            var inicio = ObtenerInicioSemana(fechaReferencia);
+            var fin = inicio.AddDays(6);
+            return $"{inicio:dd MMM} - {fin:dd MMM yyyy}";
+        }
+        return fechaReferencia.ToString("MMMM yyyy");
+    }
+
+    private DateTime ObtenerInicioSemana(DateTime fecha)
+    {
+        int diff = (7 + (fecha.DayOfWeek - DayOfWeek.Monday)) % 7;
+        return fecha.AddDays(-diff).Date;
+    }
+
+    private List<DateTime> ObtenerDiasDeLaSemana(DateTime fecha)
+    {
+        var inicio = ObtenerInicioSemana(fecha);
+        var lista = new List<DateTime>();
+        for (int i = 0; i < 7; i++) lista.Add(inicio.AddDays(i));
+        return lista;
+    }
+
+    private List<List<DateTime>> ObtenerMatrizMes(DateTime fecha)
+    {
+        var matriz = new List<List<DateTime>>();
+        var primerDiaMes = new DateTime(fecha.Year, fecha.Month, 1);
+        var inicioGrid = ObtenerInicioSemana(primerDiaMes);
+
+        var cursor = inicioGrid;
+        for (int semana = 0; semana < 6; semana++)
+        {
+            var fila = new List<DateTime>();
+            for (int dia = 0; dia < 7; dia++)
+            {
+                fila.Add(cursor);
+                cursor = cursor.AddDays(1);
+            }
+            matriz.Add(fila);
+            if (cursor.Month != fecha.Month && semana >= 3) break;
+        }
+        return matriz;
+    }
+
+    private void PrepararEliminacion(int id) => idAEliminar = id;
+
+    private async Task EliminarHorario()
+    {
+        if (idAEliminar > 0)
+        {
+            bool ok = await servicio.EliminarAsync(idAEliminar);
+            if (ok)
+            {
+                mensajeAviso = "Franja horaria eliminada correctamente.";
+                await CargarHorarios();
+            }
+            else
+            {
+                mensajeAviso = "No se pudo eliminar la franja: " + (servicio.UltimoError ?? "error en servicio");
+            }
+        }
+    }
+
+    private async Task IrAAtencion(int idCita)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("eval", @"
+                const m = bootstrap.Modal.getInstance(document.getElementById('modalDetalleCita'));
+                if (m) m.hide();
+                document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+                document.body.classList.remove('modal-open');
+                document.body.style.removeProperty('padding-right');
+            ");
+        }
+        catch { }
+
+        NavManager.NavigateTo($"/medico/atenciones/nueva/{idCita}");
+    }
+}

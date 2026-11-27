@@ -1,0 +1,373 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject IJSRuntime JS
+@inject UserSessionService UserSession
+@inject NavigationManager Navigation
+
+<div class="d-flex flex-column flex-lg-row min-vh-100 vz-layout-container">
+   
+    <header class="navbar navbar-dark d-lg-none px-3 sticky-top vz-mobile-header">
+        <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="/inicio">
+            <VizvallLogo Width="28" Height="22" OnDark="true" />
+            <span>VIZVALL</span>
+        </a>
+        <div class="d-flex align-items-center gap-2">
+            @if (UserSession.IsAuthenticated)
+            {
+                <span class="badge @UserSession.RolBadgeClass rounded-pill small">
+                    @UserSession.RolNombre
+                </span>
+            }
+            <button class="btn btn-outline-light btn-sm rounded-circle vz-icon-btn"
+                    type="button"
+                    @onclick="ToggleTheme"
+                    title="@(isDarkMode ? "Cambiar a modo claro" : "Cambiar a modo oscuro")"
+                    aria-label="Alternar tema oscuro o claro">
+                @if (isDarkMode)
+                {
+                    <i class="bi bi-sun-fill text-warning fs-5" aria-hidden="true"></i>
+                }
+                else
+                {
+                    <i class="bi bi-moon-stars-fill text-info fs-5" aria-hidden="true"></i>
+                }
+            </button>
+            <button class="btn btn-outline-light btn-sm d-flex align-items-center gap-1" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarOffcanvas" aria-controls="sidebarOffcanvas" aria-label="Abrir menú de navegación">
+                <i class="bi bi-list fs-5" aria-hidden="true"></i>
+                <span>Menú</span>
+            </button>
+        </div>
+    </header>
+
+    
+    
+    <aside class="offcanvas-lg offcanvas-start text-white flex-shrink-0 vz-sidebar" tabindex="-1" id="sidebarOffcanvas" aria-label="Navegación principal">
+        <div class="offcanvas-header">
+            <div class="d-flex align-items-center gap-2">
+                <VizvallLogo Width="30" Height="24" OnDark="true" />
+                <h5 class="offcanvas-title fw-bold mb-0">VIZVALL</h5>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#sidebarOffcanvas" aria-label="Cerrar menú"></button>
+        </div>
+        <div class="offcanvas-body d-flex flex-column p-3">
+            <a href="/inicio" class="d-none d-lg-flex vz-sidebar-brand">
+                <span class="vz-sidebar-brand__mark">
+                    <VizvallLogo Width="30" Height="24" OnDark="true" />
+                </span>
+                <div>
+                    <span class="vz-sidebar-brand__name">VIZVALL</span>
+                    <span class="vz-sidebar-brand__sub">Sistema Clínico</span>
+                </div>
+            </a>
+
+
+            @if (UserSession.IsAuthenticated)
+            {
+                <div class="vz-sidebar-role">
+                    <i class="bi @UserSession.RolIcono vz-sidebar-role__icon" aria-hidden="true"></i>
+                    <div class="vz-min-w-0">
+                        <span class="vz-sidebar-role__label">Rol Activo</span>
+                        <span class="vz-sidebar-role__name text-truncate">@UserSession.RolNombre</span>
+                    </div>
+                </div>
+            }
+
+            <nav class="accordion accordion-flush vz-sidebar-nav" id="menuLateral" aria-label="Menú por rol">
+                <div class="nav-item">
+                    <NavLink class="nav-link" href="/inicio" Match="NavLinkMatch.All">
+                        <i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>
+                        <span>Inicio</span>
+                    </NavLink>
+                </div>
+
+                @if (UserSession.IsAuthenticated)
+                {
+                    <div class="nav-item">
+                        <NavLink class="nav-link" href="/mi-cuenta" Match="NavLinkMatch.All">
+                            <i class="bi bi-person-circle" aria-hidden="true"></i>
+                            <span>Mi Cuenta</span>
+                            @if (UserSession.ContrasenaEsDni)
+                            {
+                                <span class="badge bg-warning text-dark ms-auto" title="Tu contraseña aún es tu DNI">!</span>
+                            }
+                        </NavLink>
+                    </div>
+                }
+
+                <AuthorizeView Roles="PACIENTE">
+<Authorized>
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#menuPaciente" aria-expanded="true" aria-controls="menuPaciente">
+                                <i class="bi bi-person-heart me-2" aria-hidden="true"></i>
+                                <span>Paciente</span>
+                            </button>
+                        </h2>
+                        <div id="menuPaciente" class="accordion-collapse collapse show" data-bs-parent="#menuLateral">
+                            <div class="accordion-body py-1 px-1 nav nav-pills flex-column gap-1">
+                                <NavLink class="nav-link" href="/paciente/inicio_paciente" Match="NavLinkMatch.All"><i class="bi bi-house-door" aria-hidden="true"></i><span>Inicio Paciente</span></NavLink>
+                                <NavLink class="nav-link" href="/paciente/reservar_cita" Match="NavLinkMatch.All"><i class="bi bi-calendar-plus" aria-hidden="true"></i><span>Reservar Cita</span></NavLink>
+                                <NavLink class="nav-link" href="/paciente/citas_paciente" Match="NavLinkMatch.All"><i class="bi bi-clock-history" aria-hidden="true"></i><span>Mis Citas</span></NavLink>
+                                <NavLink class="nav-link" href="/paciente/historiaclinica_paciente" Match="NavLinkMatch.All"><i class="bi bi-journal-medical" aria-hidden="true"></i><span>Historia Clínica</span></NavLink>
+                                <NavLink class="nav-link" href="/paciente/resultados" Match="NavLinkMatch.All"><i class="bi bi-droplet" aria-hidden="true"></i><span>Resultados de Laboratorio</span></NavLink>
+                            </div>
+                        </div>
+                    </div>
+                </Authorized>
+</AuthorizeView>
+
+                <AuthorizeView Roles="ENFERMERA">
+<Authorized>
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#menuEnfermeria" aria-expanded="true" aria-controls="menuEnfermeria">
+                                <i class="bi bi-clipboard2-pulse-fill me-2" aria-hidden="true"></i>
+                                <span>Enfermería</span>
+                            </button>
+                        </h2>
+                        <div id="menuEnfermeria" class="accordion-collapse collapse show" data-bs-parent="#menuLateral">
+                            <div class="accordion-body py-1 px-1 nav nav-pills flex-column gap-1">
+                                <NavLink class="nav-link" href="/enfermeria/triaje/nuevo" Match="NavLinkMatch.All"><i class="bi bi-plus-circle" aria-hidden="true"></i><span>Registrar Triaje</span></NavLink>
+                                <NavLink class="nav-link" href="/enfermeria/triajes" Match="NavLinkMatch.All"><i class="bi bi-activity" aria-hidden="true"></i><span>Triajes del Día</span></NavLink>
+                                <NavLink class="nav-link" href="/enfermeria/muestras" Match="NavLinkMatch.All"><i class="bi bi-eyedropper" aria-hidden="true"></i><span>Muestras de Laboratorio</span></NavLink>
+                            </div>
+                        </div>
+                    </div>
+                </Authorized>
+</AuthorizeView>
+
+                <AuthorizeView Roles="MEDICO">
+<Authorized>
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#menuMedico" aria-expanded="true" aria-controls="menuMedico">
+                                <i class="bi bi-hospital-fill me-2" aria-hidden="true"></i>
+                                <span>Médico</span>
+                            </button>
+                        </h2>
+                        <div id="menuMedico" class="accordion-collapse collapse show" data-bs-parent="#menuLateral">
+                            <div class="accordion-body py-1 px-1 nav nav-pills flex-column gap-1">
+                                <span class="vz-sidebar-group-label">Agenda y Citas</span>
+                                <NavLink class="nav-link" href="/medico/agenda" Match="NavLinkMatch.Prefix"><i class="bi bi-calendar-week" aria-hidden="true"></i><span>Agenda y Horarios</span></NavLink>
+                                <NavLink class="nav-link" href="/medico/citas-medicas" Match="NavLinkMatch.Prefix"><i class="bi bi-calendar-check" aria-hidden="true"></i><span>Citas Médicas</span></NavLink>
+
+                                <span class="vz-sidebar-group-label">Atención Clínica</span>
+                                <NavLink class="nav-link" href="/medico/atenciones" Match="NavLinkMatch.All"><i class="bi bi-clipboard-data" aria-hidden="true"></i><span>Atenciones Médicas</span></NavLink>
+                                <NavLink class="nav-link" href="/medico/historia-clinica" Match="NavLinkMatch.All"><i class="bi bi-person-vcard" aria-hidden="true"></i><span>Historia Clínica Paciente</span></NavLink>
+
+                                <span class="vz-sidebar-group-label">Exámenes y Procedimientos</span>
+                                <NavLink class="nav-link" href="/medico/ordenes-laboratorio/nueva" Match="NavLinkMatch.All"><i class="bi bi-file-earmark-medical" aria-hidden="true"></i><span>Solicitar Laboratorio</span></NavLink>
+                            </div>
+                        </div>
+                    </div>
+                </Authorized>
+</AuthorizeView>
+
+                <AuthorizeView Roles="ADMINISTRADOR">
+<Authorized>
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#menuAdmin" aria-expanded="true" aria-controls="menuAdmin">
+                                <i class="bi bi-shield-shaded me-2" aria-hidden="true"></i>
+                                <span>Administración</span>
+                            </button>
+                        </h2>
+                        <div id="menuAdmin" class="accordion-collapse collapse show" data-bs-parent="#menuLateral">
+                            <div class="accordion-body py-1 px-1 nav nav-pills flex-column gap-1">
+                                <span class="vz-sidebar-group-label">Reportes</span>
+                                <NavLink class="nav-link" href="/admin/reportes" Match="NavLinkMatch.All"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i><span>Reporte Financiero</span></NavLink>
+
+                                <span class="vz-sidebar-group-label">Cuentas</span>
+                                <NavLink class="nav-link" href="/admin/cuentas" Match="NavLinkMatch.All"><i class="bi bi-person-badge" aria-hidden="true"></i><span>Cuentas de Usuario</span></NavLink>
+                                <NavLink class="nav-link" href="/admin/administrativos/nuevo" Match="NavLinkMatch.All"><i class="bi bi-person-plus" aria-hidden="true"></i><span>Nuevo Administrativo</span></NavLink>
+
+                                <span class="vz-sidebar-group-label">Personal</span>
+                                <NavLink class="nav-link" href="/admin/enfermeras" Match="NavLinkMatch.Prefix"><i class="bi bi-people" aria-hidden="true"></i><span>Enfermeras</span></NavLink>
+                                <NavLink class="nav-link" href="/admin/medicos-generales" Match="NavLinkMatch.Prefix"><i class="bi bi-person-badge-fill" aria-hidden="true"></i><span>Médicos Generales</span></NavLink>
+                                <NavLink class="nav-link" href="/admin/medicos-especialistas" Match="NavLinkMatch.Prefix"><i class="bi bi-star" aria-hidden="true"></i><span>Médicos Especialistas</span></NavLink>
+                                <NavLink class="nav-link" href="/admin/horarios" Match="NavLinkMatch.All"><i class="bi bi-calendar4-range" aria-hidden="true"></i><span>Horarios de Plantilla</span></NavLink>
+
+                                <span class="vz-sidebar-group-label">Pacientes</span>
+                                <NavLink class="nav-link" href="/admin/pacientes" Match="NavLinkMatch.Prefix"><i class="bi bi-person-lines-fill" aria-hidden="true"></i><span>Padrón de Pacientes</span></NavLink>
+
+                                <span class="vz-sidebar-group-label">Citas y Pagos</span>
+                                <NavLink class="nav-link" href="/admin/citas" Match="NavLinkMatch.Prefix"><i class="bi bi-calendar-check" aria-hidden="true"></i><span>Gestión de Citas</span></NavLink>
+                                <NavLink class="nav-link" href="/admin/pagos" Match="NavLinkMatch.All"><i class="bi bi-cash-coin" aria-hidden="true"></i><span>Gestión de Pagos</span></NavLink>
+                                <NavLink class="nav-link" href="/admin/rentabilidad" Match="NavLinkMatch.All"><i class="bi bi-pie-chart" aria-hidden="true"></i><span>Rentabilidad</span></NavLink>
+
+                                <span class="vz-sidebar-group-label">Servicios y Tarifas</span>
+                                <NavLink class="nav-link" href="/admin/servicios/cardiovascular" Match="NavLinkMatch.Prefix"><i class="bi bi-heart" aria-hidden="true"></i><span>Cardiovascular</span></NavLink>
+                                <NavLink class="nav-link" href="/admin/servicios/ecografias" Match="NavLinkMatch.Prefix"><i class="bi bi-broadcast" aria-hidden="true"></i><span>Ecografías</span></NavLink>
+                                <NavLink class="nav-link" href="/admin/servicios/laboratorio" Match="NavLinkMatch.Prefix"><i class="bi bi-eyedropper" aria-hidden="true"></i><span>Laboratorio</span></NavLink>
+
+                                <span class="vz-sidebar-group-label">Catálogos Clínicos</span>
+                                <NavLink class="nav-link" href="/admin/catalogos/medicamentos" Match="NavLinkMatch.Prefix"><i class="bi bi-capsule" aria-hidden="true"></i><span>Medicamentos</span></NavLink>
+                                <NavLink class="nav-link" href="/admin/catalogos/diagnosticos" Match="NavLinkMatch.Prefix"><i class="bi bi-clipboard2-check" aria-hidden="true"></i><span>Diagnósticos CIE-10</span></NavLink>
+
+                                <span class="vz-sidebar-group-label">Supervisión</span>
+                                <NavLink class="nav-link" href="/admin/supervision/atenciones" Match="NavLinkMatch.All"><i class="bi bi-eye" aria-hidden="true"></i><span>Atenciones</span></NavLink>
+                                <NavLink class="nav-link" href="/admin/supervision/triajes" Match="NavLinkMatch.All"><i class="bi bi-thermometer-half" aria-hidden="true"></i><span>Triajes</span></NavLink>
+                                <NavLink class="nav-link" href="/admin/supervision/historias-clinicas" Match="NavLinkMatch.All"><i class="bi bi-folder2-open" aria-hidden="true"></i><span>Historias Clínicas</span></NavLink>
+                                <NavLink class="nav-link" href="/admin/supervision/recetas" Match="NavLinkMatch.All"><i class="bi bi-receipt" aria-hidden="true"></i><span>Recetas</span></NavLink>
+                            </div>
+                        </div>
+                    </div>
+                </Authorized>
+</AuthorizeView>
+            </nav>
+
+            <div class="vz-sidebar-footer">
+                <button class="btn w-100 d-flex align-items-center justify-content-between px-3 py-2 vz-sidebar-theme-btn"
+                        type="button"
+                        @onclick="ToggleTheme"
+                        title="@(isDarkMode ? "Cambiar a modo claro" : "Cambiar a modo oscuro")"
+                        aria-label="@(isDarkMode ? "Cambiar a modo claro" : "Cambiar a modo oscuro")">
+                    <span class="d-flex align-items-center gap-2">
+                        @if (isDarkMode)
+                        {
+                            <i class="bi bi-sun-fill text-warning" aria-hidden="true"></i>
+                            <span>Modo Claro</span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-moon-stars-fill text-info" aria-hidden="true"></i>
+                            <span>Modo Oscuro</span>
+                        }
+                    </span>
+                    <span class="badge @(isDarkMode ? "bg-warning text-dark" : "bg-secondary-subtle") rounded-pill">
+                        @(isDarkMode ? "Oscuro" : "Claro")
+                    </span>
+                </button>
+
+                @if (UserSession.IsAuthenticated)
+                {
+                    <button type="button" class="btn w-100 vz-sidebar-logout-btn" @onclick="CerrarSesion">
+                        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                        <span>Cerrar sesión (@UserSession.RolNombre)</span>
+                    </button>
+                }
+                else
+                {
+                    <NavLink class="btn btn-primary w-100" href="/login">
+                        <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
+                        <span>Iniciar sesión</span>
+                    </NavLink>
+                }
+            </div>
+        </div>
+    </aside>
+
+
+    <main class="flex-grow-1 p-3 p-lg-4 overflow-auto">
+        <div class="container-fluid px-0 px-sm-2">
+   
+            <header class="clinic-topbar d-none d-lg-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="vz-topbar-status">
+                        <span class="pulse-status-dot" aria-hidden="true"></span>
+                        <span>Consultorio Clínico</span>
+                    </span>
+                    <span class="text-muted small">
+                        <i class="bi bi-hospital me-1 text-primary" aria-hidden="true"></i> Sede Principal — Consultorios &amp; Especialidades
+                    </span>
+                </div>
+                <div class="d-flex align-items-center gap-3">
+                    <span class="text-secondary small fw-medium vz-tabular">
+                        <i class="bi bi-calendar3 me-1 text-primary" aria-hidden="true"></i> @DateTime.Now.ToString("dddd, dd MMMM yyyy", new System.Globalization.CultureInfo("es-ES"))
+                    </span>
+                    <div class="vz-topbar-divider" aria-hidden="true"></div>
+                    <button class="btn btn-sm vz-theme-toggle rounded-pill px-3"
+                            type="button"
+                            @onclick="ToggleTheme"
+                            title="@(isDarkMode ? "Cambiar a modo claro" : "Cambiar a modo oscuro")"
+                            aria-label="Alternar tema de la página">
+                        @if (isDarkMode)
+                        {
+                            <i class="bi bi-sun-fill text-warning" aria-hidden="true"></i>
+                            <span class="small fw-semibold">Modo Claro</span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-moon-stars-fill text-primary" aria-hidden="true"></i>
+                            <span class="small fw-semibold">Modo Oscuro</span>
+                        }
+                    </button>
+
+                    @if (UserSession.IsAuthenticated)
+                    {
+                        <div class="vz-topbar-user">
+                            <a href="/mi-cuenta" title="Mi cuenta" aria-label="Ir a Mi cuenta"><i class="bi @UserSession.RolIcono fs-5 text-primary" aria-hidden="true"></i></a>
+                            <div class="d-flex flex-column text-start">
+                                <span class="vz-topbar-user__name">@UserSession.NombreCompleto</span>
+                                <span class="vz-topbar-user__role">@UserSession.RolNombre</span>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-link text-danger p-1 ms-1" @onclick="CerrarSesion" title="Cerrar sesión" aria-label="Cerrar sesión">
+                                <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <a href="/login" class="btn btn-sm btn-primary rounded-pill px-3">
+                            <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> Iniciar Sesión
+                        </a>
+                    }
+                </div>
+            </header>
+
+            @Body
+        </div>
+    </main>
+</div>
+
+@code {
+    private bool isDarkMode = false;
+
+    protected override void OnInitialized()
+    {
+        UserSession.OnChange += StateHasChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                var theme = await JS.InvokeAsync<string>("Vizvall.getTheme");
+                var currentIsDark = theme == "dark";
+                if (isDarkMode != currentIsDark)
+                {
+                    isDarkMode = currentIsDark;
+                    StateHasChanged();
+                }
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    private async Task ToggleTheme()
+    {
+        try
+        {
+            var nextTheme = await JS.InvokeAsync<string>("Vizvall.toggleTheme");
+            isDarkMode = nextTheme == "dark";
+        }
+        catch
+        {
+            isDarkMode = !isDarkMode;
+        }
+    }
+
+    private void CerrarSesion()
+    {
+        Navigation.NavigateTo("/auth/logout", forceLoad: true);
+    }
+
+    public void Dispose()
+    {
+        UserSession.OnChange -= StateHasChanged;
+    }
+}

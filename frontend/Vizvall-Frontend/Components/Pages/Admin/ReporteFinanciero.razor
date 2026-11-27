@@ -1,0 +1,290 @@
+@page "/admin/reportes"
+@attribute [Authorize(Roles = "ADMINISTRADOR")]
+@layout MainLayout
+@inject IJSRuntime JS
+
+<PageTitle>Reporte Financiero - Vizvall</PageTitle>
+
+<div class="card border-0 shadow-sm rounded-3 mb-4">
+    <div class="card-header bg-white py-3">
+        <h1 class="h5 fw-bold mb-0">Reportería Financiera</h1>
+    </div>
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label for="vz-reportefinancier-1" class="form-label fw-semibold">Fecha de Inicio</label>
+                <input id="vz-reportefinancier-1" type="date" class="form-control" @bind="fechaInicio" />
+            </div>
+            <div class="col-md-4">
+                <label for="vz-reportefinancier-2" class="form-label fw-semibold">Fecha de Fin</label>
+                <input id="vz-reportefinancier-2" type="date" class="form-control" @bind="fechaFin" />
+            </div>
+            <div class="col-md-4">
+                <button type="button" class="btn btn-danger w-100" @onclick="GenerarReporte">
+                    @if (cargando)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2"></span>
+                    }
+                    Generar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(mensajeAviso))
+{
+    <div class="alert alert-warning alert-dismissible fade show mb-4" role="alert">
+        @mensajeAviso
+        <button type="button" class="btn-close" @onclick="() => mensajeAviso = null"></button>
+    </div>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <span class="text-muted small d-block">Ventas Totales</span>
+                <span class="fs-4 fw-bold">S/ @(reporte?.VentasTotales.ToString("N2") ?? "0.00")</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <span class="text-muted small d-block">Ganancia Neta del Centro</span>
+                <span class="fs-4 fw-bold text-success">S/ @(reporte?.GananciaNeta.ToString("N2") ?? "0.00")</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-body">
+                <label for="vz-reportefinancier-3" class="form-label text-muted small mb-1">Meta Diaria (S/) y % Cumplimiento</label>
+                <div class="input-group input-group-sm mb-2">
+                    <span class="input-group-text">S/</span>
+                    <input id="vz-reportefinancier-3" type="number" class="form-control" @bind="metaDiaria" placeholder="2000.00" />
+                </div>
+                <span class="badge rounded-pill bg-dark">
+                    Cumplimiento: @(reporte != null && metaDiaria > 0 ? $"{(reporte.VentasTotales / (double)metaDiaria * 100):N1}%" : "—")
+                </span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-header bg-white fw-bold">Ventas por Especialidad</div>
+            <div class="card-body">
+                <table class="table table-striped table-hover align-middle mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Especialidad</th>
+                            <th class="text-end">Total Ventas (S/)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (reporte?.VentasPorEspecialidad == null || !reporte.VentasPorEspecialidad.Any())
+                        {
+                            <tr><td colspan="2" class="text-center text-muted py-3">No hay datos para mostrar</td></tr>
+                        }
+                        else
+                        {
+                            @foreach (var kvp in reporte.VentasPorEspecialidad)
+                            {
+                                <tr>
+                                    <td>@kvp.Key</td>
+                                    <td class="text-end fw-semibold">S/ @kvp.Value.ToString("N2")</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+            <div class="card-header bg-white fw-bold">Ganancia por Tipo de Servicio</div>
+            <div class="card-body">
+                <table class="table table-striped table-hover align-middle mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Tipo de Servicio</th>
+                            <th class="text-end">Ganancia Neta (S/)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (reporte?.GananciaPorTipoServicio == null || !reporte.GananciaPorTipoServicio.Any())
+                        {
+                            <tr><td colspan="2" class="text-center text-muted py-3">No hay datos para mostrar</td></tr>
+                        }
+                        else
+                        {
+                            @foreach (var kvp in reporte.GananciaPorTipoServicio)
+                            {
+                                <tr>
+                                    <td>@kvp.Key</td>
+                                    <td class="text-end fw-semibold text-success">S/ @kvp.Value.ToString("N2")</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <ul class="nav nav-tabs card-header-tabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabTexto" type="button" role="tab">Reporte en texto</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabResumen" type="button" role="tab">Resumen ejecutivo</button>
+            </li>
+        </ul>
+        <button type="button"
+                class="btn btn-dark btn-sm"
+                @onclick="ExportarPdf"
+                disabled="@(reporte == null || exportandoPdf)">
+            @if (exportandoPdf)
+            {
+                <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                <span>Generando PDF...</span>
+            }
+            else
+            {
+                <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>
+                <span>Exportar PDF</span>
+            }
+        </button>
+    </div>
+    <div class="card-body tab-content">
+        <div class="tab-pane fade show active" id="tabTexto" role="tabpanel">
+            <textarea class="form-control bg-light font-monospace" rows="12" readonly value="@(reporte != null ? ReporteTexto : "—")"></textarea>
+        </div>
+        <div class="tab-pane fade" id="tabResumen" role="tabpanel">
+            <textarea class="form-control bg-light" rows="8" readonly value="@(reporte?.ResumenEjecutivo ?? "—")"></textarea>
+        </div>
+    </div>
+</div>
+
+@code {
+    private ReporteRestService servicio = new();
+    private ReporteFinancieroDto? reporte;
+    private DateTime fechaInicio = DateTime.Today.AddDays(-7);
+    private DateTime fechaFin = DateTime.Today;
+    private decimal metaDiaria = 2000m;
+    private bool cargando = false;
+    private bool exportandoPdf = false;
+    private string? mensajeAviso;
+    private string? errorCarga;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await GenerarReporte();
+    }
+
+    private async Task GenerarReporte()
+    {
+        cargando = true;
+        mensajeAviso = null;
+        errorCarga = null;
+        try
+        {
+            string fi = fechaInicio.ToString("yyyy-MM-dd");
+            string ff = fechaFin.ToString("yyyy-MM-dd");
+            reporte = await servicio.ObtenerFinancieroAsync(fi, ff);
+            if (reporte == null)
+            {
+                errorCarga = "No se encontraron datos financieros para el rango seleccionado o el servicio backend no respondió.";
+                mensajeAviso = errorCarga;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorCarga = $"Error al generar el reporte: {ex.Message}";
+            mensajeAviso = errorCarga;
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private async Task ExportarPdf()
+    {
+        if (reporte == null) return;
+        exportandoPdf = true;
+        mensajeAviso = null;
+        try
+        {
+            string fi = fechaInicio.ToString("yyyy-MM-dd");
+            string ff = fechaFin.ToString("yyyy-MM-dd");
+            byte[]? pdfBytes = await servicio.ObtenerFinancieroPdfAsync(fi, ff, metaDiaria);
+            if (pdfBytes != null && pdfBytes.Length > 0)
+            {
+                string base64 = Convert.ToBase64String(pdfBytes);
+                string nombreArchivo = $"reporte-financiero-{fechaInicio:yyyyMMdd}-{fechaFin:yyyyMMdd}.pdf";
+                await JS.InvokeVoidAsync("Vizvall.downloadBase64File", nombreArchivo, "application/pdf", base64);
+                await JS.InvokeVoidAsync("Vizvall.showToast", "Reporte PDF generado correctamente.", "success");
+            }
+            else
+            {
+                mensajeAviso = $"No se pudo generar el PDF: {servicio.UltimoError ?? "el backend no devolvió contenido."}";
+                await JS.InvokeVoidAsync("Vizvall.showToast", mensajeAviso, "danger");
+            }
+        }
+        catch (Exception ex)
+        {
+            mensajeAviso = $"Error al exportar PDF: {ex.Message}";
+            await JS.InvokeVoidAsync("Vizvall.showToast", mensajeAviso, "danger");
+        }
+        finally
+        {
+            exportandoPdf = false;
+        }
+    }
+
+    private string ReporteTexto
+    {
+        get
+        {
+            if (reporte == null) return "";
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("CENTRO MÉDICO VIZVALL - REPORTE DE VENTAS");
+            sb.AppendLine($"Periodo: {reporte.FechaInicio} al {reporte.FechaFin}");
+            sb.AppendLine($"Total transacciones: {reporte.TotalTransacciones}");
+            sb.AppendLine(new string('-', 72));
+            sb.AppendLine($"{"CÓDIGO",-14} | {"SERVICIO",-26} | {"ESPECIALIDAD",-18} | {"TOTAL",9} | {"MARGEN",9}");
+            sb.AppendLine(new string('-', 72));
+            if (reporte.Items != null)
+            {
+                foreach (var i in reporte.Items)
+                {
+                    string servicio = (i.NombreServicio ?? "").Length > 26 ? i.NombreServicio![..23] + "..." : i.NombreServicio ?? "";
+                    sb.AppendLine($"{i.CodigoTransaccion,-14} | {servicio,-26} | {i.Especialidad,-18} | {i.MontoFacturado,9:N2} | {i.GananciaCentroMedico,9:N2}");
+                }
+            }
+            sb.AppendLine(new string('=', 72));
+            sb.AppendLine($"VENTA BRUTA TOTAL:     S/ {reporte.VentasTotales,10:N2}");
+            sb.AppendLine($"GANANCIA NETA VIZVALL: S/ {reporte.GananciaNeta,10:N2}");
+            return sb.ToString();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (errorCarga != null)
+        {
+            var mensaje = errorCarga;
+            errorCarga = null;
+            await JS.InvokeVoidAsync("Vizvall.showToast", mensaje, "danger");
+        }
+    }
+}

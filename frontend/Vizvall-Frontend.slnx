@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Model/Model.csproj" />
+  <Project Path="Vizvall-Frontend/Vizvall-Frontend.csproj" />
+</Solution>

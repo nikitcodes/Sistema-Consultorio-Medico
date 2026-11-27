@@ -1,0 +1,114 @@
+/* GenerarFranjas — Tokenized for Light & Dark modes */
+.vz-dia {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.85rem;
+    min-height: 38px;
+    border: 1.5px solid var(--vz-border-strong);
+    border-radius: var(--vz-radius-full);
+    cursor: pointer;
+    user-select: none;
+    font-size: var(--vz-text-sm);
+    font-weight: 500;
+    background-color: var(--vz-surface);
+    color: var(--vz-text-secondary);
+    transition: background-color var(--vz-duration-fast) var(--vz-ease),
+                border-color var(--vz-duration-fast) var(--vz-ease),
+                color var(--vz-duration-fast) var(--vz-ease);
+}
+
+.vz-dia:hover {
+    border-color: var(--vz-primary);
+    background-color: var(--vz-primary-soft);
+    color: var(--vz-primary-text);
+}
+
+.vz-dia.activo {
+    background-color: var(--vz-primary);
+    border-color: var(--vz-primary);
+    color: var(--vz-text-inverse);
+}
+
+.vz-dia input[type="checkbox"] {
+    pointer-events: none;
+    width: 0;
+    opacity: 0;
+    margin: 0;
+}
+
+.vz-tabla-scroll {
+    max-height: 420px;
+    overflow-y: auto;
+}
+
+.vz-tabla-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+.table tbody tr.vz-franja-libre > * {
+    background-color: var(--vz-warning-soft);
+    color: var(--vz-warning-text);
+}
+
+.vz-panel {
+    background-color: var(--vz-surface-subtle);
+    border: 1px solid var(--vz-border);
+    border-radius: var(--vz-radius-md);
+    padding: var(--vz-space-4);
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.vz-dia-grupo {
+    padding-bottom: var(--vz-space-3);
+    margin-bottom: var(--vz-space-3);
+    border-bottom: 1px solid var(--vz-border);
+}
+
+.vz-dia-grupo:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+    margin-bottom: 0;
+}
+
+.vz-fecha-chip {
+    display: inline-block;
+    padding: 0.25rem 0.6rem;
+    background-color: var(--vz-surface);
+    border: 1px solid var(--vz-border);
+    border-radius: var(--vz-radius-sm);
+    font-size: var(--vz-text-xs);
+    color: var(--vz-text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.vz-stat {
+    background-color: var(--vz-surface-subtle);
+    border: 1px solid var(--vz-border);
+    border-radius: var(--vz-radius-md);
+    padding: 0.65rem 0.4rem;
+}
+
+.vz-stat-num {
+    font-size: var(--vz-text-2xl);
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--vz-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.vz-stat-lbl {
+    font-size: var(--vz-text-xs);
+    color: var(--vz-text-muted);
+    margin-top: 0.2rem;
+}
+
+.vz-desactualizada {
+    opacity: 0.5;
+    pointer-events: none;
+    filter: grayscale(0.4);
+    transition: opacity var(--vz-duration-base) var(--vz-ease);
+}

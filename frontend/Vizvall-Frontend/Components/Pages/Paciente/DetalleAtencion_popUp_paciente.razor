@@ -1,0 +1,247 @@
+﻿@using System.Globalization
+
+@if (Visible && Datos is not null)
+{
+    <div class="da-fondo" @onclick="Cerrar">
+        <section class="da-modal"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="tituloAtencion"
+                 @onclick:stopPropagation="true">
+
+            <header class="da-cabecera">
+                <div>
+                    <div class="da-seccion">HISTORIA CLÍNICA</div>
+                    <h2 id="tituloAtencion">Detalle de atención médica</h2>
+                    <div class="da-fecha">
+                        @Datos.FechaHora.ToString("dd/MM/yyyy · hh:mm tt", Es)
+                    </div>
+                </div>
+
+                <button type="button"
+                        class="da-cerrar"
+                        aria-label="Cerrar detalle de atención"
+                        @onclick="Cerrar">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </header>
+
+            <div class="da-contenido">
+                <div class="da-profesional">
+                    <div>
+                        <div class="da-etiqueta">Médico tratante</div>
+                        <div class="da-nombre">@Datos.Medico</div>
+                        <div class="da-especialidad">@Datos.Especialidad</div>
+                    </div>
+
+                    <span class="da-estado @(Datos.Completada ? "da-completada" : "da-proceso")">
+                        @(Datos.Completada ? "ATENCIÓN COMPLETADA" : "EN CURSO")
+                    </span>
+                </div>
+
+                <section class="da-bloque">
+                    <h3>Diagnósticos</h3>
+
+                    @if (Datos.Diagnosticos.Count == 0)
+                    {
+                        <p class="da-vacio">Sin diagnósticos registrados.</p>
+                    }
+                    else
+                    {
+                        @foreach (var diagnostico in Datos.Diagnosticos)
+                        {
+                            <div class="da-diagnostico">
+                                
+                                <span>@diagnostico.Descripcion</span>
+                            </div>
+                        }
+                    }
+                </section>
+
+                @if (!string.IsNullOrWhiteSpace(Datos.Analisis))
+                {
+                    <section class="da-bloque">
+                        <h3>Resumen de la atención</h3>
+                        <p class="da-texto">@Datos.Analisis</p>
+                    </section>
+                }
+
+                <section class="da-indicaciones">
+                    <h3>Indicaciones del médico</h3>
+                    <p class="da-texto">
+                        @(string.IsNullOrWhiteSpace(Datos.Indicaciones)
+                            ? "Sin indicaciones registradas."
+                            : Datos.Indicaciones)
+                    </p>
+                </section>
+
+                <details class="da-desplegable" open>
+                    <summary>
+                        Recetas de esta atención
+                        <span class="da-contador">@Datos.Recetas.Count</span>
+                        <i class="bi bi-chevron-down ms-auto"></i>
+                    </summary>
+
+                    <div class="da-desplegable-contenido">
+                        @if (Datos.Recetas.Count == 0)
+                        {
+                            <p class="da-vacio">No se registraron recetas.</p>
+                        }
+                        else
+                        {
+                            @foreach (var receta in Datos.Recetas)
+                            {
+                                <div class="da-receta">
+                                    <div class="da-etiqueta mb-2">
+                                        Emitida el
+                                        @receta.FechaEmision.ToString("dd/MM/yyyy")
+                                    </div>
+
+                                    @foreach (var medicamento in receta.Medicamentos)
+                                    {
+                                        <div class="da-medicamento">
+                                            <strong>@medicamento.Nombre</strong>
+
+                                            @if (!string.IsNullOrWhiteSpace(
+                                                medicamento.Instrucciones))
+                                            {
+                                                <p class="da-texto">
+                                                    @medicamento.Instrucciones
+                                                </p>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        }
+                    </div>
+                </details>
+
+                @if (Datos.Triaje is not null)
+                {
+                    var triaje = Datos.Triaje;
+
+                    <details class="da-desplegable">
+                        <summary>
+                            Signos vitales y triaje
+                            <i class="bi bi-chevron-down ms-auto"></i>
+                        </summary>
+
+                        <div class="da-desplegable-contenido">
+                            <div class="da-metricas">
+                                <div>
+                                    <span>Presión arterial</span>
+                                    <strong>@Valor(triaje.PresionArterial)</strong>
+                                    <small>mmHg</small>
+                                </div>
+
+                                <div>
+                                    <span>Frecuencia cardíaca</span>
+                                    <strong>@Numero(triaje.FrecuenciaCardiacaLpm)</strong>
+                                    <small>lpm</small>
+                                </div>
+
+                                <div>
+                                    <span>Temperatura</span>
+                                    <strong>@Numero(triaje.TemperaturaCelsius)</strong>
+                                    <small>°C</small>
+                                </div>
+
+                                <div>
+                                    <span>Peso</span>
+                                    <strong>@Numero(triaje.PesoKg)</strong>
+                                    <small>kg</small>
+                                </div>
+
+                                <div>
+                                    <span>Talla</span>
+                                    <strong>@Numero(triaje.TallaMetros)</strong>
+                                    <small>m</small>
+                                </div>
+                            </div>
+
+                            <div class="da-registro">
+                                Registrado:
+                                @triaje.FechaHora.ToString("dd/MM/yyyy · hh:mm tt", Es)
+
+                                @if (!string.IsNullOrWhiteSpace(triaje.Enfermero))
+                                {
+                                    <div>Personal de enfermería: @triaje.Enfermero</div>
+                                }
+                            </div>
+                        </div>
+                    </details>
+                }
+            </div>
+
+            <footer class="da-pie">
+                <button type="button"
+                        class="btn btn-dark px-4"
+                        @onclick="Cerrar">
+                    Cerrar
+                </button>
+            </footer>
+        </section>
+    </div>
+}
+
+
+@code {
+    private static readonly CultureInfo Es = new("es-PE");
+
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public AtencionDetalleVM? Datos { get; set; }
+
+    private Task Cerrar() => VisibleChanged.InvokeAsync(false);
+
+    private static string Valor(string? valor) =>
+        string.IsNullOrWhiteSpace(valor) ? "—" : valor;
+
+    private static string Numero(double? valor) =>
+        valor?.ToString("0.##", Es) ?? "—";
+
+    public sealed class AtencionDetalleVM
+    {
+        public int Id { get; set; }
+        public string Medico { get; set; } = "";
+        public string Especialidad { get; set; } = "";
+        public DateTime FechaHora { get; set; }
+        public bool Completada { get; set; }
+        public string? Analisis { get; set; }
+        public string? Indicaciones { get; set; }
+        public List<DiagnosticoVM> Diagnosticos { get; set; } = new();
+        public List<RecetaVM> Recetas { get; set; } = new();
+        public TriajeVM? Triaje { get; set; }
+    }
+
+    public sealed class DiagnosticoVM
+    {
+        public string Codigo { get; set; } = "";
+        public string Descripcion { get; set; } = "";
+    }
+
+    public sealed class RecetaVM
+    {
+        public DateOnly FechaEmision { get; set; }
+        public List<MedicamentoVM> Medicamentos { get; set; } = new();
+    }
+
+    public sealed class MedicamentoVM
+    {
+        public string Nombre { get; set; } = "";
+        public string? Instrucciones { get; set; }
+    }
+
+
+    public sealed class TriajeVM
+    {
+        public double? PesoKg { get; set; }
+        public double? TallaMetros { get; set; }
+        public string? PresionArterial { get; set; }
+        public double? TemperaturaCelsius { get; set; }
+        public double? FrecuenciaCardiacaLpm { get; set; }
+        public DateTime FechaHora { get; set; }
+        public string? Enfermero { get; set; }
+    }
+}

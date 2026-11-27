@@ -1,0 +1,326 @@
+/* MuestrasLaboratorio — Normalized, Tokenized, Light & Dark, Responsive */
+.muestras-page-container {
+    width: 100%;
+}
+
+.page-subtitle {
+    font-size: var(--vz-text-sm);
+    color: var(--vz-text-muted);
+}
+
+.kpi-card,
+.search-filter-card,
+.muestra-summary-card {
+    background-color: var(--vz-surface);
+    border: 1px solid var(--vz-border);
+    border-radius: var(--vz-radius-lg);
+    padding: var(--vz-space-4);
+    box-shadow: var(--vz-shadow-xs);
+}
+
+.kpi-icon-box {
+    width: 38px;
+    height: 38px;
+    border-radius: var(--vz-radius-md);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--vz-text-lg);
+}
+
+.bg-blue-light { background-color: var(--vz-info-soft); color: var(--vz-info-text); }
+.bg-red-light { background-color: var(--vz-danger-soft); color: var(--vz-danger-text); }
+
+.kpi-label {
+    font-size: var(--vz-text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--vz-text-muted);
+}
+
+.kpi-value-row {
+    display: flex;
+    align-items: baseline;
+    gap: var(--vz-space-2);
+    margin: var(--vz-space-2) 0;
+}
+
+.kpi-number {
+    font-size: var(--vz-text-2xl);
+    font-weight: 800;
+    color: var(--vz-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.kpi-unit,
+.kpi-footer {
+    font-size: var(--vz-text-xs);
+    color: var(--vz-text-muted);
+}
+
+.kpi-dot,
+.status-dot,
+.tube-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: var(--vz-radius-full);
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.dot-danger { background-color: var(--vz-danger); }
+.dot-gray { background-color: var(--vz-text-muted); }
+.dot-purple { background-color: var(--vz-brand-accent); }
+
+/* Tabs */
+.tabs-filter-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--vz-space-2);
+}
+
+.tab-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--vz-space-2);
+    padding: 0.45rem 0.9rem;
+    min-height: 40px;
+    border-radius: var(--vz-radius-full);
+    border: 1px solid var(--vz-border);
+    background-color: var(--vz-surface);
+    color: var(--vz-text-secondary);
+    font-size: var(--vz-text-sm);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--vz-duration-fast) var(--vz-ease), border-color var(--vz-duration-fast) var(--vz-ease), color var(--vz-duration-fast) var(--vz-ease);
+}
+
+.tab-pill-btn:hover {
+    background-color: var(--vz-surface-hover);
+    color: var(--vz-text);
+}
+
+.tab-pill-btn.active-tab {
+    background-color: var(--vz-primary);
+    border-color: var(--vz-primary);
+    color: var(--vz-text-inverse);
+}
+
+.tab-count-badge,
+.badge-blue-count,
+.badge-red-count {
+    padding: 0.1rem 0.5rem;
+    border-radius: var(--vz-radius-full);
+    font-size: var(--vz-text-xs);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.tab-count-badge { background-color: var(--vz-surface-subtle); color: var(--vz-text); }
+.active-tab .tab-count-badge { background-color: var(--vz-hero-icon-bg); color: var(--vz-text-inverse); }
+.badge-blue-count { background-color: var(--vz-info-soft); color: var(--vz-info-text); }
+.badge-red-count { background-color: var(--vz-danger-soft); color: var(--vz-danger-text); }
+
+.search-wrapper {
+    position: relative;
+}
+
+.btn-refresh {
+    background-color: var(--vz-surface);
+    border: 1px solid var(--vz-border-strong);
+    color: var(--vz-text);
+}
+
+.btn-cargar-lote,
+.btn-modal-confirm {
+    background-color: var(--vz-primary);
+    border: 1px solid var(--vz-primary);
+    color: var(--vz-text-inverse);
+}
+
+.btn-cargar-lote:hover,
+.btn-modal-confirm:hover {
+    background-color: var(--vz-primary-hover);
+    color: var(--vz-text-inverse);
+}
+
+.btn-derivar-externo {
+    background-color: var(--vz-primary-soft);
+    border: 1px solid var(--vz-primary-border);
+    color: var(--vz-primary-text);
+    font-weight: 600;
+}
+
+.btn-derivar-externo:hover {
+    background-color: var(--vz-primary);
+    color: var(--vz-text-inverse);
+}
+
+.btn-modal-cancel,
+.btn-close-custom {
+    background-color: var(--vz-surface);
+    border: 1px solid var(--vz-border-strong);
+    color: var(--vz-text);
+}
+
+/* Table details */
+.orden-code {
+    font-weight: 700;
+    color: var(--vz-primary-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.orden-subtext,
+.paciente-meta,
+.estado-subtext,
+.toma-responsable,
+.summary-patient-meta,
+.summary-conservacion-sub,
+.subtext-muted,
+.footer-seguro-text {
+    font-size: var(--vz-text-xs);
+    color: var(--vz-text-muted);
+}
+
+.paciente-nombre,
+.examen-nombre,
+.toma-momento,
+.summary-patient-name,
+.summary-conservacion-val {
+    font-weight: 600;
+    color: var(--vz-text);
+    font-size: var(--vz-text-sm);
+}
+
+.paciente-indicacion,
+.subtext-blue {
+    font-size: var(--vz-text-xs);
+    color: var(--vz-info-text);
+}
+
+.subtext-red,
+.text-salida-urgente {
+    font-size: var(--vz-text-xs);
+    color: var(--vz-danger-text);
+    font-weight: 700;
+}
+
+.badge-urgente,
+.badge-cerrado,
+.badge-lab-id,
+.badge-orden-tag,
+.convenio-vigente-badge,
+.pill-trazabilidad {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: var(--vz-radius-full);
+    font-size: var(--vz-text-xs);
+    font-weight: 600;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.badge-urgente { background-color: var(--vz-danger-soft); color: var(--vz-danger-text); border-color: var(--vz-danger-border); }
+.badge-cerrado { background-color: var(--vz-surface-subtle); color: var(--vz-text-secondary); border-color: var(--vz-border); }
+.badge-lab-id, .badge-orden-tag { background-color: var(--vz-info-soft); color: var(--vz-info-text); border-color: var(--vz-info-border); }
+.convenio-vigente-badge { background-color: var(--vz-success-soft); color: var(--vz-success-text); border-color: var(--vz-success-border); }
+
+.pill-muestra-tomada { background-color: var(--vz-warning-soft); color: var(--vz-warning-text); border-color: var(--vz-warning-border); }
+.pill-en-transito { background-color: var(--vz-info-soft); color: var(--vz-info-text); border-color: var(--vz-info-border); }
+.pill-entregada { background-color: var(--vz-primary-soft); color: var(--vz-primary-text); border-color: var(--vz-primary-border); }
+.pill-resultado-recibido { background-color: var(--vz-success-soft); color: var(--vz-success-text); border-color: var(--vz-success-border); }
+
+.clickable-pill { cursor: pointer; }
+
+.contenedor-info,
+.transporte-info,
+.toma-box {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: var(--vz-text-xs);
+    color: var(--vz-text-secondary);
+}
+
+.transporte-frio { color: var(--vz-info-text); font-weight: 600; }
+.transporte-ambiente { color: var(--vz-text-secondary); }
+
+/* Derivar Modal */
+.derivar-modal-header {
+    background-color: var(--vz-surface-subtle);
+    border-bottom: 1px solid var(--vz-border);
+}
+
+.derivar-modal-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--vz-radius-md);
+    background-color: var(--vz-primary-soft);
+    color: var(--vz-primary-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.derivar-modal-subtitle {
+    font-size: var(--vz-text-xs);
+    color: var(--vz-text-muted);
+}
+
+.derivar-modal-footer {
+    background-color: var(--vz-surface-subtle);
+    border-top: 1px solid var(--vz-border);
+}
+
+.summary-section-label,
+.form-label-custom {
+    font-size: var(--vz-text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--vz-text-muted);
+}
+
+.examenes-callout-box,
+.seguridad-minsa-box {
+    padding: var(--vz-space-3);
+    border-radius: var(--vz-radius-md);
+    background-color: var(--vz-surface-subtle);
+    border: 1px solid var(--vz-border);
+}
+
+.examenes-title {
+    font-size: var(--vz-text-xs);
+    font-weight: 700;
+    color: var(--vz-text);
+}
+
+.examenes-detail,
+.seguridad-text {
+    font-size: var(--vz-text-xs);
+    color: var(--vz-text-secondary);
+}
+
+.shield-icon-wrapper {
+    color: var(--vz-success);
+    font-size: var(--vz-text-lg);
+}
+
+.select-custom {
+    min-height: 42px;
+}
+
+@media (max-width: 767.98px) {
+    .kpi-card,
+    .search-filter-card {
+        padding: var(--vz-space-3);
+    }
+
+    .tab-pill-btn {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+}

@@ -1,0 +1,240 @@
+/* EditarTriaje — Normalized, Tokenized, Light & Dark, Responsive */
+.correccion-page-container {
+    width: 100%;
+}
+
+.page-title {
+    font-size: var(--vz-text-xl);
+    font-weight: 700;
+    color: var(--vz-text);
+}
+
+.icon-box-alert {
+    width: 44px;
+    height: 44px;
+    border-radius: var(--vz-radius-md);
+    background-color: var(--vz-warning-soft);
+    color: var(--vz-warning-text);
+    border: 1px solid var(--vz-warning-border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--vz-text-xl);
+    flex-shrink: 0;
+}
+
+.patient-card,
+.biometrics-card,
+.status-card-box {
+    background-color: var(--vz-surface);
+    border: 1px solid var(--vz-border);
+    border-radius: var(--vz-radius-lg);
+    box-shadow: var(--vz-shadow-xs);
+}
+
+.patient-card {
+    padding: var(--vz-space-4);
+}
+
+.patient-avatar-box {
+    width: 48px;
+    height: 48px;
+    border-radius: var(--vz-radius-md);
+    background-color: var(--vz-primary-soft);
+    color: var(--vz-primary-text);
+    border: 1px solid var(--vz-primary-border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: var(--vz-text-md);
+    flex-shrink: 0;
+}
+
+.patient-subdata,
+.patient-insurance,
+.initial-triaje-meta {
+    font-size: var(--vz-text-xs);
+    color: var(--vz-text-muted);
+}
+
+.dot-meta {
+    margin: 0 0.35rem;
+    opacity: 0.6;
+}
+
+.badge-solo-lectura {
+    padding: 0.25rem 0.65rem;
+    border-radius: var(--vz-radius-full);
+    background-color: var(--vz-surface-subtle);
+    color: var(--vz-text-secondary);
+    border: 1px solid var(--vz-border);
+    font-size: var(--vz-text-xs);
+    font-weight: 600;
+}
+
+.biometrics-card {
+    padding: var(--vz-space-5);
+}
+
+.biometrics-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vz-space-3);
+}
+
+.biometric-row {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1.2fr 1fr;
+    align-items: center;
+    gap: var(--vz-space-3);
+    padding: var(--vz-space-3);
+    border-radius: var(--vz-radius-md);
+    background-color: var(--vz-surface-subtle);
+    border: 1px solid var(--vz-border);
+}
+
+.param-icon-box {
+    width: 38px;
+    height: 38px;
+    border-radius: var(--vz-radius-sm);
+    background-color: var(--vz-surface);
+    border: 1px solid var(--vz-border);
+    color: var(--vz-primary-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.param-title {
+    font-weight: 700;
+    font-size: var(--vz-text-sm);
+    color: var(--vz-text);
+}
+
+.param-device,
+.param-type-label {
+    font-size: var(--vz-text-xs);
+    color: var(--vz-text-muted);
+}
+
+.col-original {
+    font-variant-numeric: tabular-nums;
+}
+
+.original-value {
+    font-size: var(--vz-text-md);
+    font-weight: 700;
+    color: var(--vz-text);
+}
+
+.val-unit,
+.rectified-unit {
+    font-size: var(--vz-text-xs);
+    color: var(--vz-text-muted);
+    font-weight: 600;
+}
+
+.original-sub-alert {
+    font-size: var(--vz-text-xs);
+    color: var(--vz-danger-text);
+    font-weight: 600;
+}
+
+.input-unit-group {
+    display: flex;
+    align-items: center;
+    gap: var(--vz-space-2);
+    background-color: var(--vz-surface);
+    border: 1.5px solid var(--vz-border-strong);
+    border-radius: var(--vz-radius-md);
+    padding: 0.35rem 0.7rem;
+}
+
+.input-unit-group:focus-within {
+    border-color: var(--vz-primary);
+    box-shadow: var(--vz-focus-ring);
+}
+
+.rectified-input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--vz-text);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+}
+
+.variation-text {
+    font-size: var(--vz-text-xs);
+    font-weight: 600;
+    color: var(--vz-text-secondary);
+}
+
+.status-card-box {
+    padding: var(--vz-space-4);
+}
+
+.status-box-blue {
+    background-color: var(--vz-info-soft);
+    border-color: var(--vz-info-border);
+    color: var(--vz-info-text);
+}
+
+.status-box-gray {
+    background-color: var(--vz-surface-subtle);
+    border-color: var(--vz-border);
+    color: var(--vz-text-secondary);
+}
+
+.validation-footer {
+    margin-top: var(--vz-space-4);
+    padding-top: var(--vz-space-4);
+    border-top: 1px solid var(--vz-border);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--vz-space-3);
+}
+
+.validation-text {
+    font-size: var(--vz-text-xs);
+    color: var(--vz-text-muted);
+}
+
+.btn-cancel-volver {
+    background-color: var(--vz-surface);
+    border: 1px solid var(--vz-border-strong);
+    color: var(--vz-text);
+}
+
+.btn-save-rectify {
+    background-color: var(--vz-primary);
+    border: 1px solid var(--vz-primary);
+    color: var(--vz-text-inverse);
+}
+
+.btn-save-rectify:hover {
+    background-color: var(--vz-primary-hover);
+    color: var(--vz-text-inverse);
+}
+
+@media (max-width: 991.98px) {
+    .biometric-row {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .biometric-row {
+        grid-template-columns: 1fr;
+    }
+
+    .biometrics-card {
+        padding: var(--vz-space-4);
+    }
+}

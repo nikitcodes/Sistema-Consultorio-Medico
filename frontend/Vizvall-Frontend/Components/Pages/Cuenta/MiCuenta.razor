@@ -1,0 +1,325 @@
+@page "/mi-cuenta"
+@attribute [Authorize]
+@layout MainLayout
+@inject UserSessionService UserSession
+@using System.Globalization
+
+<PageTitle>Mi Cuenta - Vizvall</PageTitle>
+
+@if (!UserSession.IsAuthenticated)
+{
+    <div class="alert alert-warning rounded-4">
+        Inicie sesión para ver su cuenta. <a href="/login" class="fw-semibold">Ir al login</a>
+    </div>
+}
+else
+{
+    <div class="d-flex align-items-center gap-3 mb-4">
+        <div class="d-inline-flex p-3 rounded-circle bg-primary-subtle text-primary">
+            <i class="bi @UserSession.RolIcono fs-3"></i>
+        </div>
+        <div>
+            <h1 class="h4 fw-bold mb-0">Mi Cuenta</h1>
+            <span class="text-muted small">@UserSession.NombreCompleto · </span>
+            <span class="badge @UserSession.RolBadgeClass rounded-pill">@UserSession.RolNombre</span>
+        </div>
+    </div>
+
+    @if (UserSession.ContrasenaEsDni)
+    {
+        <div class="alert alert-warning d-flex align-items-center gap-2 rounded-4 small">
+            <i class="bi bi-shield-exclamation fs-5"></i>
+            <div>Tu contraseña todavía es la inicial (tu DNI). Te recomendamos cambiarla en la sección <b>Seguridad</b>.</div>
+        </div>
+    }
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-header bg-transparent border-0 pt-4 px-4">
+                    <h2 class="h6 fw-bold mb-0"><i class="bi bi-person-vcard me-2"></i>Mi información</h2>
+                </div>
+                <div class="card-body px-4 pb-4">
+                    @if (cargando)
+                    {
+                        <div class="text-muted small"><span class="spinner-border spinner-border-sm me-2"></span>Cargando sus datos...</div>
+                    }
+                    else if (!string.IsNullOrEmpty(errorCarga))
+                    {
+                        <div class="alert alert-danger small mb-0">@errorCarga</div>
+                    }
+                    else
+                    {
+                        <h3 class="h6 text-uppercase text-secondary small fw-bold mb-2">Datos personales</h3>
+                        <dl class="row small mb-3">
+                            @foreach (var (etiqueta, valor) in datosPersonales)
+                            {
+                                <dt class="col-sm-5 text-muted fw-semibold">@etiqueta</dt>
+                                <dd class="col-sm-7 mb-2">@(string.IsNullOrWhiteSpace(valor) ? "—" : valor)</dd>
+                            }
+                        </dl>
+
+                        @if (datosRol.Any())
+                        {
+                            <h3 class="h6 text-uppercase text-secondary small fw-bold mb-2">@tituloDatosRol</h3>
+                            <dl class="row small mb-0">
+                                @foreach (var (etiqueta, valor) in datosRol)
+                                {
+                                    <dt class="col-sm-5 text-muted fw-semibold">@etiqueta</dt>
+                                    <dd class="col-sm-7 mb-2">@(string.IsNullOrWhiteSpace(valor) ? "—" : valor)</dd>
+                                }
+                            </dl>
+                        }
+                        <p class="text-muted small mt-3 mb-0">
+                            <i class="bi bi-info-circle me-1"></i>Si algún dato es incorrecto, comuníquese con administración.
+                        </p>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-header bg-transparent border-0 pt-4 px-4">
+                    <h2 class="h6 fw-bold mb-0"><i class="bi bi-shield-lock me-2"></i>Seguridad</h2>
+                </div>
+                <div class="card-body px-4 pb-4">
+                    <dl class="row small mb-3">
+                        <dt class="col-5 text-muted fw-semibold">Usuario</dt>
+                        <dd class="col-7 mb-2 font-monospace">@UserSession.Dni</dd>
+
+                        <dt class="col-5 text-muted fw-semibold">Contraseña</dt>
+                        <dd class="col-7 mb-2">
+                            @if (UserSession.ContrasenaEsDni)
+                            {
+                                <span class="font-monospace">@(verContrasena ? UserSession.Dni : "••••••••")</span>
+                                <button class="btn btn-sm btn-link p-0 ms-2" type="button" @onclick="() => verContrasena = !verContrasena"
+                                        title="@(verContrasena ? "Ocultar" : "Mostrar")">
+                                    <i class="bi @(verContrasena ? "bi-eye-slash" : "bi-eye")"></i>
+                                </button>
+                                <div><span class="badge bg-warning-subtle text-warning-emphasis mt-1">Inicial: igual a tu DNI</span></div>
+                            }
+                            else
+                            {
+                                <span class="font-monospace">••••••••</span>
+                                <div><span class="badge bg-success-subtle text-success-emphasis mt-1">Personalizada</span></div>
+                                <div class="text-muted mt-1" style="font-size:.75rem">
+                                    Por seguridad se guarda cifrada y no se puede mostrar.
+                                </div>
+                            }
+                        </dd>
+                    </dl>
+
+                    @if (!mostrarFormulario)
+                    {
+                        <button class="btn btn-outline-primary w-100" @onclick="AbrirFormulario">
+                            <i class="bi bi-key me-1"></i> Cambiar contraseña
+                        </button>
+                    }
+                    else
+                    {
+                        <EditForm Model="formulario" OnValidSubmit="CambiarContrasena">
+                            <DataAnnotationsValidator />
+                            <div class="mb-2">
+                                <label for="vz-micuenta-1" class="form-label small fw-semibold">Contraseña actual</label>
+                                <InputText id="vz-micuenta-1" type="password" class="form-control form-control-sm" @bind-Value="formulario.Actual" />
+                                <ValidationMessage For="@(() => formulario.Actual)" class="text-danger small" />
+                            </div>
+                            <div class="mb-2">
+                                <label for="vz-micuenta-2" class="form-label small fw-semibold">Nueva contraseña</label>
+                                <InputText id="vz-micuenta-2" type="password" class="form-control form-control-sm" @bind-Value="formulario.Nueva" />
+                                <ValidationMessage For="@(() => formulario.Nueva)" class="text-danger small" />
+                            </div>
+                            <div class="mb-3">
+                                <label for="vz-micuenta-3" class="form-label small fw-semibold">Confirmar nueva contraseña</label>
+                                <InputText id="vz-micuenta-3" type="password" class="form-control form-control-sm" @bind-Value="formulario.Confirmar" />
+                                <ValidationMessage For="@(() => formulario.Confirmar)" class="text-danger small" />
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-primary btn-sm flex-grow-1" disabled="@guardando">
+                                    @if (guardando) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                                    Guardar
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => mostrarFormulario = false">Cancelar</button>
+                            </div>
+                        </EditForm>
+                    }
+
+                    @if (!string.IsNullOrEmpty(mensajeOk))
+                    {
+                        <div class="alert alert-success small mt-3 mb-0">@mensajeOk</div>
+                    }
+                    @if (!string.IsNullOrEmpty(mensajeError))
+                    {
+                        <div class="alert alert-danger small mt-3 mb-0">@mensajeError</div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private readonly PacienteRestService pacienteServicio = new();
+    private readonly MedicoGeneralRestService medicoGeneralServicio = new();
+    private readonly MedicoEspecialistaRestService medicoEspecialistaServicio = new();
+    private readonly PersonalEnfermeriaRestService enfermeriaServicio = new();
+    private readonly PersonalAdministrativoRestService administrativoServicio = new();
+
+    private List<(string, string?)> datosPersonales = new();
+    private List<(string, string?)> datosRol = new();
+    private string tituloDatosRol = "";
+    private bool cargando = true;
+    private string? errorCarga;
+
+    private bool verContrasena;
+    private bool mostrarFormulario;
+    private bool guardando;
+    private CambioContrasenaFormModel formulario = new();
+    private string? mensajeOk;
+    private string? mensajeError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!UserSession.IsAuthenticated || UserSession.PersonaId is null) { cargando = false; return; }
+        int id = UserSession.PersonaId.Value;
+
+        try
+        {
+            PersonaDto? persona = null;
+            switch (UserSession.TipoPersona)
+            {
+                case "PACIENTE":
+                    var pac = await pacienteServicio.ObtenerPorIdAsync(id);
+                    persona = pac;
+                    if (pac != null)
+                    {
+                        tituloDatosRol = "Datos de paciente";
+                        datosRol.Add(("Contacto de emergencia", pac.ContactoEmergencia));
+                    }
+                    break;
+
+                case "MEDICO_GENERAL":
+                    var mg = await medicoGeneralServicio.ObtenerPorIdAsync(id);
+                    persona = mg;
+                    if (mg != null)
+                    {
+                        tituloDatosRol = "Datos de médico general";
+                        AgregarEmpleado(mg);
+                        datosRol.Add(("CMP", mg.Cmp));
+                        datosRol.Add(("Especialidad", Bonito(mg.Especialidad)));
+                    }
+                    break;
+
+                case "MEDICO_ESPECIALISTA":
+                    var me = await medicoEspecialistaServicio.ObtenerPorIdAsync(id);
+                    persona = me;
+                    if (me != null)
+                    {
+                        tituloDatosRol = "Datos de médico especialista";
+                        AgregarEmpleado(me);
+                        datosRol.Add(("CMP", me.Cmp));
+                        datosRol.Add(("Especialidad", Bonito(me.Especialidad)));
+                        datosRol.Add(("Modalidad", me.EsFreelance ? "Freelance" : "Planilla"));
+                    }
+                    break;
+
+                case "PERSONAL_ENFERMERIA":
+                    var enf = await enfermeriaServicio.ObtenerPorIdAsync(id);
+                    persona = enf;
+                    if (enf != null)
+                    {
+                        tituloDatosRol = "Datos de enfermería";
+                        AgregarEmpleado(enf);
+                        datosRol.Add(("Colegiatura CEP", enf.ColegiaturaCep));
+                        datosRol.Add(("Turno asignado", enf.TurnoAsignado));
+                    }
+                    break;
+
+                case "PERSONAL_ADMINISTRATIVO":
+                    var adm = await administrativoServicio.ObtenerPorIdAsync(id);
+                    persona = adm;
+                    if (adm != null)
+                    {
+                        tituloDatosRol = "Datos administrativos";
+                        AgregarEmpleado(adm);
+                        datosRol.Add(("Cargo", Bonito(adm.Cargo)));
+                    }
+                    break;
+            }
+
+            if (persona == null)
+            {
+                errorCarga = "No se pudieron obtener sus datos del servidor.";
+                return;
+            }
+
+            datosPersonales.Add(("Nombres", persona.Nombres));
+            datosPersonales.Add(("Apellidos", persona.Apellidos));
+            datosPersonales.Add(("DNI", persona.Dni));
+            datosPersonales.Add(("Fecha de nacimiento", Fecha(persona.FechaNacimiento)));
+            datosPersonales.Add(("Teléfono", persona.Telefono));
+            datosPersonales.Add(("Correo", persona.Correo));
+        }
+        catch (Exception ex)
+        {
+            errorCarga = $"Error al cargar sus datos: {ex.Message}";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private void AgregarEmpleado(EmpleadoDto e)
+    {
+        datosRol.Add(("Código de empleado", e.CodigoEmpleado));
+        datosRol.Add(("Fecha de ingreso", Fecha(e.FechaIngreso)));
+    }
+
+    private void AbrirFormulario()
+    {
+        formulario = new CambioContrasenaFormModel();
+        if (UserSession.ContrasenaEsDni) formulario.Actual = UserSession.Dni;
+        mensajeOk = null;
+        mensajeError = null;
+        mostrarFormulario = true;
+    }
+
+    private async Task CambiarContrasena()
+    {
+        mensajeOk = null;
+        mensajeError = null;
+        if (formulario.Nueva == formulario.Actual)
+        {
+            mensajeError = "La nueva contraseña debe ser distinta a la actual.";
+            return;
+        }
+        guardando = true;
+        try
+        {
+            await UserSession.CambiarContrasenaAsync(formulario.Actual, formulario.Nueva);
+            mensajeOk = "Contraseña actualizada. Úsela la próxima vez que inicie sesión.";
+            mostrarFormulario = false;
+            verContrasena = false;
+        }
+        catch (Exception ex)
+        {
+            mensajeError = ex.Message;
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    private static string? Fecha(string? iso) =>
+        DateTime.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+            ? d.ToString("dd/MM/yyyy")
+            : iso;
+
+    private static string? Bonito(string? enumTexto) =>
+        string.IsNullOrWhiteSpace(enumTexto)
+            ? enumTexto
+            : CultureInfo.GetCultureInfo("es-PE").TextInfo.ToTitleCase(enumTexto.Replace("_", " ").ToLowerInvariant());
+}

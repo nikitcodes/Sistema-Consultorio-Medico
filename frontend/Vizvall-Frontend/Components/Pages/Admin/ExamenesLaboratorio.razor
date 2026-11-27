@@ -1,0 +1,113 @@
+﻿@page "/admin/servicios/laboratorio"
+@attribute [Authorize(Roles = "ADMINISTRADOR")]
+@layout MainLayout
+
+<PageTitle>Exámenes de Laboratorio - Vizvall</PageTitle>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h1 class="h5 fw-bold mb-0">Exámenes de Laboratorio y Tarifas</h1>
+        <a href="/admin/servicios/laboratorio/nuevo" class="btn btn-danger btn-sm">Nuevo</a>
+    </div>
+    <div class="card-body">
+        <div class="input-group mb-3">
+            <input type="text" class="form-control" placeholder="Buscar examen o laboratorio en convenio..." @bind="filtroBusqueda" />
+            <button class="btn btn-outline-secondary" type="button" @onclick="StateHasChanged">Buscar</button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(mensajeAviso))
+        {
+            <div class="alert alert-info alert-dismissible fade show" role="alert">
+                @mensajeAviso
+                <button type="button" class="btn-close" @onclick="() => mensajeAviso = null"></button>
+            </div>
+        }
+
+        <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Código</th>
+                        <th>Examen</th>
+                        <th>Tarifa (S/)</th>
+                        <th>Indicaciones de Preparación</th>
+                        <th>Laboratorio en Convenio</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (listaExamenes == null)
+                    {
+                        <tr><td colspan="6" class="text-center py-3"><div class="spinner-border spinner-border-sm text-danger me-2"></div>Cargando exámenes...</td></tr>
+                    }
+                    else if (!ExamenesFiltrados.Any())
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-3">No hay datos para mostrar</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var e in ExamenesFiltrados)
+                        {
+                            <tr>
+                                <td><span class="badge bg-light text-dark border">@e.Codigo</span></td>
+                                <td>@e.Nombre</td>
+                                <td>@e.PrecioBase.ToString("N2")</td>
+                                <td>@e.IndicacionesPreparacion</td>
+                                <td>@(e.LaboratorioConvenio?.RazonSocial ?? "Convenio Institucional")</td>
+                                <td class="text-end">
+                                    <a href="/admin/servicios/laboratorio/@e.IdServicio/editar" class="btn btn-outline-dark btn-sm me-1">Editar</a>
+                                    <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => Eliminar(e.IdServicio)">Eliminar</button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@code {
+    private ExamenLaboratorioRestService servicio = new();
+    private List<ExamenLaboratorioDto>? listaExamenes;
+    private string filtroBusqueda = "";
+    private string? mensajeAviso;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        listaExamenes = await servicio.ListarAsync();
+    }
+
+    private IEnumerable<ExamenLaboratorioDto> ExamenesFiltrados
+    {
+        get
+        {
+            if (listaExamenes == null) return Enumerable.Empty<ExamenLaboratorioDto>();
+            if (string.IsNullOrWhiteSpace(filtroBusqueda)) return listaExamenes;
+            return listaExamenes.Where(e =>
+                (e.Nombre != null && e.Nombre.Contains(filtroBusqueda, StringComparison.OrdinalIgnoreCase)) ||
+                (e.Codigo != null && e.Codigo.Contains(filtroBusqueda, StringComparison.OrdinalIgnoreCase)) ||
+                (e.LaboratorioConvenio != null && e.LaboratorioConvenio.RazonSocial != null && e.LaboratorioConvenio.RazonSocial.Contains(filtroBusqueda, StringComparison.OrdinalIgnoreCase))
+            );
+        }
+    }
+
+    private async Task Eliminar(int id)
+    {
+        bool ok = await servicio.EliminarAsync(id);
+        if (ok)
+        {
+            mensajeAviso = "Examen de laboratorio eliminado.";
+            await CargarDatos();
+        }
+        else
+        {
+            mensajeAviso = "No se pudo eliminar el examen o el servicio backend no respondió.";
+        }
+    }
+}

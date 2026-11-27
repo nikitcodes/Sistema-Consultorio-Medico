@@ -1,0 +1,25 @@
+<div class="vz-stat-card vz-stat-card--@Tone @CssClass">
+    <div class="vz-stat-card__top">
+        <span class="vz-stat-card__label">@Label</span>
+        @if (!string.IsNullOrWhiteSpace(Icon))
+        {
+            <span class="vz-stat-card__icon" aria-hidden="true">
+                <i class="bi @Icon"></i>
+            </span>
+        }
+    </div>
+    <div class="vz-stat-card__value vz-tabular">@Value</div>
+    @if (!string.IsNullOrWhiteSpace(Hint))
+    {
+        <div class="vz-stat-card__hint">@Hint</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public string Tone { get; set; } = "neutral";
+    [Parameter] public string? CssClass { get; set; }
+}

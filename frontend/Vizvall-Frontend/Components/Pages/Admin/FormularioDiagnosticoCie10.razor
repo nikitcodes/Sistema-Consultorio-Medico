@@ -1,0 +1,98 @@
+﻿@page "/admin/catalogos/diagnosticos/nuevo"
+@page "/admin/catalogos/diagnosticos/{Id:int}/editar"
+@attribute [Authorize(Roles = "ADMINISTRADOR")]
+@layout MainLayout
+@inject NavigationManager Navigation
+
+<PageTitle>Formulario Diagnóstico CIE-10 - Vizvall</PageTitle>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white py-3">
+        <h1 class="h5 fw-bold mb-0">@(Id.HasValue ? "Editar Diagnóstico CIE-10" : "Nuevo Diagnóstico CIE-10")</h1>
+    </div>
+    <div class="card-body">
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <div class="alert alert-danger" role="alert">
+                @mensajeError
+            </div>
+        }
+
+        <EditForm Model="modelo" OnValidSubmit="Guardar">
+            <DataAnnotationsValidator />
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label for="vz-formulariodiagno-1" class="form-label fw-semibold">Código</label>
+                    <InputText id="vz-formulariodiagno-1" class="form-control" @bind-Value="modelo.Codigo" />
+                    <ValidationMessage For="@(() => modelo.Codigo)" class="text-danger small" />
+                </div>
+                <div class="col-md-5">
+                    <label for="vz-formulariodiagno-2" class="form-label fw-semibold">Descripción</label>
+                    <InputText id="vz-formulariodiagno-2" class="form-control" @bind-Value="modelo.Descripcion" />
+                    <ValidationMessage For="@(() => modelo.Descripcion)" class="text-danger small" />
+                </div>
+                <div class="col-md-4">
+                    <label for="vz-formulariodiagno-3" class="form-label fw-semibold">Categoría</label>
+                    <InputText id="vz-formulariodiagno-3" class="form-control" @bind-Value="modelo.Categoria" />
+                    <ValidationMessage For="@(() => modelo.Categoria)" class="text-danger small" />
+                </div>
+            </div>
+            <div class="d-flex gap-2 mt-4">
+                <button type="submit" class="btn btn-danger">Guardar</button>
+                <a href="/admin/catalogos/diagnosticos" class="btn btn-outline-secondary">Cancelar</a>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int? Id { get; set; }
+    private DiagnosticoCie10FormModel modelo = new();
+    private DiagnosticoCie10RestService servicio = new();
+    private string? mensajeError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id.HasValue && Id.Value > 0)
+        {
+            var d = await servicio.ObtenerPorIdAsync(Id.Value);
+            if (d != null)
+            {
+                modelo.Codigo = d.Codigo;
+                modelo.Descripcion = d.Descripcion;
+                modelo.Categoria = d.Categoria;
+            }
+        }
+    }
+
+    private async Task Guardar()
+    {
+        mensajeError = null;
+        var dto = new DiagnosticoCie10Dto
+        {
+            Id = Id ?? 0,
+            Codigo = modelo.Codigo,
+            Descripcion = modelo.Descripcion,
+            Categoria = modelo.Categoria
+        };
+
+        bool ok;
+        if (Id.HasValue && Id.Value > 0)
+        {
+            ok = await servicio.ActualizarAsync(Id.Value, dto);
+        }
+        else
+        {
+            ok = await servicio.InsertarAsync(dto);
+        }
+
+        if (ok)
+        {
+            Navigation.NavigateTo("/admin/catalogos/diagnosticos");
+        }
+        else
+        {
+            mensajeError = "No se pudo registrar/actualizar el diagnóstico en el backend.";
+        }
+    }
+}

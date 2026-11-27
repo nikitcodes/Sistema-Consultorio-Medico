@@ -1,0 +1,155 @@
+﻿@using System.Globalization
+
+@if (Visible)
+{
+    <div class="dc-fondo" @onclick="Cerrar">
+        <section class="dc-modal"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="detalleCitaTitulo"
+                 @onclick:stopPropagation="true">
+
+            <header class="dc-cabecera">
+                <div>
+                    <div class="dc-subtitulo">MIS CITAS</div>
+                    <h2 id="detalleCitaTitulo">Detalle de tu cita</h2>
+                    <div class="dc-codigo">@Codigo</div>
+                </div>
+
+                <button type="button"
+                        class="dc-cerrar"
+                        aria-label="Cerrar detalle de cita"
+                        @onclick="Cerrar">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </header>
+
+            <div class="dc-contenido">
+                <div class="dc-estado-fila">
+                    <span class="dc-estado @ClaseEstado">
+                        @Estado
+                    </span>
+                </div>
+
+                <div class="dc-medico">
+                    <div class="dc-avatar" aria-hidden="true">
+                        <i class="bi bi-person"></i>
+                    </div>
+
+                    <div>
+                        <div class="dc-etiqueta">Médico</div>
+                        <div class="dc-nombre">Dr(a). @Medico</div>
+                        <div class="dc-especialidad">@Especialidad</div>
+                    </div>
+                </div>
+
+                <dl class="dc-datos">
+                    <div>
+                        <dt>Servicio</dt>
+                        <dd>@Servicio</dd>
+                    </div>
+
+                    <div>
+                        <dt>Fecha</dt>
+                        <dd>
+                            <i class="bi bi-calendar-event"></i>
+                            @Fecha.ToString("dd/MM/yyyy")
+                        </dd>
+                    </div>
+
+                    <div>
+                        <dt>Hora</dt>
+                        <dd>
+                            <i class="bi bi-clock"></i>
+                            @Hora.ToString("hh:mm tt", CultureInfo.InvariantCulture)
+                        </dd>
+                    </div>
+                </dl>
+
+                @if (Monto.HasValue || !string.IsNullOrWhiteSpace(EstadoPago))
+                {
+                    <div class="dc-pago">
+                        <div>
+                            <div class="dc-etiqueta">Estado del pago</div>
+                            <strong>@EstadoPago</strong>
+                        </div>
+
+                        @if (Monto.HasValue)
+                        {
+                            <div class="dc-monto">
+                                <div class="dc-etiqueta">Monto de la cita</div>
+                                <strong>S/ @Monto.Value.ToString("N2")</strong>
+                            </div>
+                        }
+                    </div>
+                }
+
+                @if (Pago is { } pago &&
+                      !string.Equals(
+                          pago.EstadoPago,
+                           "PAGADO_TOTAL",
+                               StringComparison.OrdinalIgnoreCase))
+                {
+                    <div class="alert alert-light border small mt-2">
+                        <div>Revisión: @pago.NotaRevision</div>
+                        
+                        <div>Devolución: S/ @pago.MontoReembolsado.ToString("N2") · @pago.FechaReembolso</div>
+                    </div>
+                }
+                @if (!string.Equals(
+                     Estado?.Trim(),
+                         "CANCELADA",
+                           StringComparison.OrdinalIgnoreCase)
+                         && !string.IsNullOrWhiteSpace(Indicaciones))
+                {
+                    <div class="dc-indicaciones">
+                        <i class="bi bi-info-circle"></i>
+                        <div>
+                            <strong>Indicaciones para tu cita</strong>
+                            <p>@Indicaciones</p>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <footer class="dc-pie">
+                <button type="button"
+                        class="btn btn-dark px-4"
+                        @onclick="Cerrar">
+                    Cerrar
+                </button>
+            </footer>
+        </section>
+    </div>
+}
+
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    [Parameter] public string Codigo { get; set; } = "";
+    [Parameter] public string Medico { get; set; } = "";
+    [Parameter] public string Especialidad { get; set; } = "";
+    [Parameter] public string Servicio { get; set; } = "";
+    [Parameter] public DateOnly Fecha { get; set; }
+    [Parameter] public TimeOnly Hora { get; set; }
+
+    [Parameter] public string Estado { get; set; } = "";
+    [Parameter] public PagoDto? Pago { get; set; }
+    [Parameter] public string EstadoPago { get; set; } = "";
+    [Parameter] public decimal? Monto { get; set; }
+    [Parameter] public string? Indicaciones { get; set; }
+
+    private string ClaseEstado => Estado.Trim().ToUpperInvariant() switch
+    {
+        "CONFIRMADA" => "dc-confirmada",
+        "TRIAJE_REALIZADO" => "dc-triaje-realizado",
+        "REPROGRAMADA" => "dc-reprogramada",
+        "CANCELADA" => "dc-cancelada",
+        "ATENDIDA" => "dc-atendida",
+        _ => "dc-pendiente"
+    };
+
+    private Task Cerrar() => VisibleChanged.InvokeAsync(false);
+}

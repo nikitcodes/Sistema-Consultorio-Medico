@@ -1,0 +1,199 @@
+﻿@page "/paciente/resultados/{CodigoOrden}"
+@attribute [Authorize(Roles = "PACIENTE")]
+@inject UserSessionService UserSession
+@layout MainLayout
+@using System.Globalization
+
+<PageTitle>Detalle de laboratorio - Vizvall</PageTitle>
+
+<div class="container-fluid py-4">
+
+    <a href="/paciente/resultados"
+       class="text-decoration-none text-secondary d-inline-flex align-items-center gap-2 mb-4">
+        <i class="bi bi-arrow-left"></i>
+        Volver a mis resultados
+    </a>
+
+    @if (cargando)
+    {
+        <div class="card border-0 shadow-sm rounded-4 p-5 text-center">
+            <div class="spinner-border text-danger mx-auto mb-3" role="status"></div>
+            <p class="text-body-secondary mb-0">Cargando detalle de la orden...</p>
+        </div>
+    }
+    else if (orden is null)
+    {
+        <div class="alert alert-secondary rounded-4 p-4 text-center">
+            <i class="bi bi-exclamation-circle fs-3 text-secondary d-block mb-2"></i>
+            <h5 class="fw-bold mb-1">No se encontró la orden solicitada</h5>
+            <p class="text-body-secondary mb-0">La orden @CodigoOrden no está registrada o no pertenece a tu usuario.</p>
+        </div>
+    }
+    else
+    {
+        var examenNombre = orden.Examen?.Nombre ?? "Examen de Laboratorio Clínico";
+        var medicoNombre = orden.MedicoSolicitante?.NombreCompleto ?? "Dr(a). Médico Solicitante";
+        var fechaToma = ParseFecha(orden.FechaTomaMuestra);
+        var fechaRes = ParseFecha(orden.FechaResultado);
+        var labNombre = orden.Examen?.LaboratorioConvenio?.RazonSocial;
+        var indicaciones = orden.Examen?.IndicacionesPreparacion;
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <div class="small fw-semibold text-danger mb-1">
+                    LABORATORIO / MÁS INFORMACIÓN
+                </div>
+
+                <h1 class="h4 fw-bold mb-1">@examenNombre</h1>
+
+                <span class="text-body-secondary">
+                    Orden @orden.CodigoOrden
+                </span>
+            </div>
+
+            <span class="badge rounded-pill px-3 py-2 @(EstaListo
+                         ? "bg-success-subtle text-success-emphasis"
+                         : "bg-primary-subtle text-primary-emphasis")">
+                <span aria-hidden="true">●</span>
+                @(EstaListo ? "RESULTADO RECIBIDO" : "MUESTRA EN PROCESO")
+            </span>
+        </div>
+
+        <section class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-bold mb-4">
+                    <i class="bi bi-clipboard2-pulse text-danger me-2"></i>
+                    Información de la solicitud
+                </h2>
+
+                <dl class="row g-4 mb-0">
+                    <div class="col-md-6">
+                        <dt class="small text-body-secondary fw-normal mb-1">
+                            Examen solicitado
+                        </dt>
+                        <dd class="fw-semibold mb-0">@examenNombre</dd>
+                    </div>
+
+                    <div class="col-md-6">
+                        <dt class="small text-body-secondary fw-normal mb-1">
+                            Médico solicitante
+                        </dt>
+                        <dd class="fw-semibold mb-0">@medicoNombre</dd>
+                    </div>
+
+                    <div class="col-md-6">
+                        <dt class="small text-body-secondary fw-normal mb-1">
+                            Fecha de toma de muestra
+                        </dt>
+                        <dd class="mb-0">
+                            @FechaTexto(fechaToma)
+                        </dd>
+                    </div>
+
+                    <div class="col-md-6">
+                        <dt class="small text-body-secondary fw-normal mb-1">
+                            Fecha del resultado
+                        </dt>
+                        <dd class="mb-0">
+                            @FechaTexto(fechaRes)
+                        </dd>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(labNombre))
+                    {
+                        <div class="col-md-6">
+                            <dt class="small text-body-secondary fw-normal mb-1">
+                                Laboratorio encargado
+                            </dt>
+                            <dd class="mb-0">@labNombre</dd>
+                        </div>
+                    }
+                </dl>
+            </div>
+        </section>
+
+        @if (!string.IsNullOrWhiteSpace(indicaciones))
+        {
+            <section class="rounded-4 bg-warning-subtle p-4 mb-4">
+                <h2 class="h6 fw-bold mb-2">
+                    <i class="bi bi-info-circle me-2"></i>
+                    Indicaciones de preparación
+                </h2>
+
+                <p class="mb-0" style="white-space:pre-line;">@indicaciones</p>
+            </section>
+        }
+
+        
+    }
+</div>
+
+@code {
+    [Parameter]
+    public string CodigoOrden { get; set; } = "";
+
+    private OrdenLaboratorioRestService ordenServicio = new();
+    private PacienteRestService pacienteServicio = new();
+
+    private int PacienteIdPorDefecto => UserSession.PersonaId ?? 0;
+    private int pacienteIdActual;
+
+    private OrdenLaboratorioDto? orden;
+    private bool cargando = true;
+
+    private bool EstaListo =>
+        orden != null && (
+            string.Equals(orden.EstadoMuestra, "RESULTADO_RECIBIDO", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(orden.EstadoMuestra, "ENTREGADA_AL_PACIENTE", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(orden.EstadoMuestra, "ready", StringComparison.OrdinalIgnoreCase)
+        );
+
+    private bool TieneResultado =>
+        !string.IsNullOrWhiteSpace(orden?.RutaPdfResultado);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await CargarOrden();
+    }
+
+    private async Task CargarOrden()
+    {
+        cargando = true;
+        try
+        {
+            var pac = await pacienteServicio.ObtenerPorIdAsync(PacienteIdPorDefecto);
+            if (pac != null) pacienteIdActual = pac.Id;
+
+            orden = await ordenServicio.ObtenerPorCodigoYPacienteAsync(CodigoOrden, pacienteIdActual);
+
+            if (orden == null)
+            {
+                var ordenesPaciente = await ordenServicio.ListarPorPacienteAsync(pacienteIdActual);
+                orden = ordenesPaciente.FirstOrDefault(o =>
+                    string.Equals(o.CodigoOrden, CodigoOrden, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (orden == null)
+            {
+                var todas = await ordenServicio.ListarAsync();
+                orden = todas.FirstOrDefault(o =>
+                    string.Equals(o.CodigoOrden, CodigoOrden, StringComparison.OrdinalIgnoreCase));
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[DetalleLaboratorioPaciente] Error al cargar orden: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private static DateTime? ParseFecha(string? f) =>
+        DateTime.TryParse(f, out var dt) ? dt : null;
+
+    private static string FechaTexto(DateTime? fecha) =>
+        fecha?.ToString("dd/MM/yyyy 'a las' HH:mm", CultureInfo.GetCultureInfo("es-PE"))
+        ?? "Sin registrar";
+}

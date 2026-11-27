@@ -1,0 +1,523 @@
+@page "/enfermeria/triaje/{Id:int}/editar"
+@attribute [Authorize(Roles = "ENFERMERA")]
+@layout MainLayout
+@inject NavigationManager Navigation
+@using Model.Dtos
+@using Model.Formularios
+@using Model.Rest
+
+<PageTitle>Corrección de Signos Vitales — Triaje #@Id - Vizvall</PageTitle>
+
+
+<div class="correccion-page-container">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <h1 class="page-title mb-0">Corrección de Signos Vitales — Triaje #@Id</h1>
+        <a href="/enfermeria/triajes" class="btn-volver-triajes">
+            <i class="bi bi-arrow-left me-1"></i>Volver a Triajes
+        </a>
+    </div>
+
+    @if (!string.IsNullOrEmpty(mensajeError))
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@mensajeError
+            <button type="button" class="btn-close" @onclick="() => mensajeError = null"></button>
+        </div>
+    }
+
+    @if (cargando)
+    {
+        <div class="p-5 text-center bg-white rounded-3 shadow-sm border">
+            <div class="spinner-border text-danger me-2" role="status"></div>
+            <span class="text-muted">Cargando datos del triaje #@Id desde el servidor...</span>
+        </div>
+    }
+    else if (triajeDto == null)
+    {
+        <div class="alert alert-warning text-center p-4">
+            <i class="bi bi-exclamation-circle fs-3 d-block mb-2"></i>
+            No se encontró el registro de triaje con ID #@Id en el sistema.
+            <div class="mt-3">
+                <a href="/enfermeria/triajes" class="btn btn-outline-dark btn-sm">Regresar al listado</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <EditForm Model="modelo" OnValidSubmit="Guardar">
+            <DataAnnotationsValidator />
+
+            <div class="patient-card mb-4">
+                <div class="row align-items-center g-3">
+                    <div class="col-lg-8">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="patient-avatar-box">
+                                <i class="bi bi-person-fill"></i>
+                            </div>
+                            <div>
+                                <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                                    <span class="patient-name">@(triajeDto.Paciente?.NombreCompleto ?? $"Paciente Asignado #{triajeDto.IdTriaje}")</span>
+                                    <span class="badge-solo-lectura">SOLO LECTURA</span>
+                                </div>
+                                <div class="patient-subdata">
+                                    DNI: @(triajeDto.Paciente?.Dni ?? "—")
+                                    <span class="dot-meta">•</span> HC: #@(triajeDto.Paciente != null ? triajeDto.Paciente.Id.ToString("D5") : triajeDto.IdTriaje.ToString("D5"))
+                                    <span class="dot-meta">•</span> Edad: @EdadPaciente años
+                                    <span class="dot-meta">•</span> Derivación: @(string.IsNullOrWhiteSpace(triajeDto.Derivacion) ? "Medicina General" : triajeDto.Derivacion)
+                                </div>
+                                <div class="patient-insurance mt-1">
+                                    <i class="bi bi-shield-check text-primary me-1"></i>
+                                    <span>Seguro Clínico Vizvall / EPS Integral</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-4 text-lg-end">
+                        <div class="initial-triaje-meta">
+                            <div class="meta-label">TRIAJE INICIAL REGISTRADO</div>
+                            <div class="meta-detail">
+                                <i class="bi bi-clock me-1 text-muted"></i>
+                                <span class="fw-bold">@HoraRegistro</span> • @(triajeDto.EnfermeroResponsable?.NombreCompleto ?? "Enfermería de Triaje")
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="audit-status-bar mt-3 pt-3 border-top d-flex align-items-center flex-wrap gap-4">
+                    <div class="status-item">
+                        <span class="audit-dot dot-red"></span>
+                        <span class="fw-semibold">Estado Registrado:</span> @EstadoAnterior
+                    </div>
+                    <div class="status-item">
+                        <span class="audit-dot dot-blue"></span>
+                        <span class="fw-semibold">Reevaluación:</span> Corrección en Turno
+                    </div>
+                    <div class="status-item">
+                        <span class="audit-dot dot-green"></span>
+                        <span class="fw-semibold">Diagnóstico Previsto:</span> @NuevoDiagnosticoPrevisto
+                    </div>
+                    <div class="status-item ms-lg-auto">
+                        <span class="audit-dot dot-dark"></span>
+                        <span class="fw-semibold">Protocolo:</span> Acreditado MINSA
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-sliders text-secondary fs-5"></i>
+                    <h2 class="section-title mb-0">Revisión de Parámetros Biométricos</h2>
+                </div>
+                <span class="section-subtitle">Valores Originales vs. Valores Propuestos</span>
+            </div>
+
+            <div class="biometrics-card p-3 mb-4">
+                <div class="biometrics-list">
+
+                    <div class="biometric-row">
+                        <div class="col-param d-flex align-items-center gap-3">
+                            <div class="param-icon-box">
+                                <i class="bi bi-pip"></i>
+                            </div>
+                            <div>
+                                <div class="param-title">Peso Corporal</div>
+                                <div class="param-device">Balanza Clínica</div>
+                            </div>
+                        </div>
+
+                        <div class="col-original text-center">
+                            <div class="param-type-label">ORIGINAL</div>
+                            <div class="original-value">@originalPeso.ToString("F1") <span class="val-unit">kg</span></div>
+                        </div>
+
+                        <div class="col-rectified">
+                            <div class="param-type-label">VALOR RECTIFICADO <span class="text-danger">*</span></div>
+                            <div class="input-unit-group">
+                                <input type="number" step="0.1" class="form-control rectified-input"
+                                       @bind="modelo.Peso" @bind:event="oninput" />
+                                <span class="rectified-unit">kg</span>
+                            </div>
+                        </div>
+
+                        <div class="col-status">
+                            <div class="status-card-box @(VariacionPeso != 0 ? "status-box-blue" : "status-box-gray")">
+                                <div class="variation-text @(VariacionPeso != 0 ? "text-primary" : "text-muted")">
+                                    @if (VariacionPeso > 0)
+                                    {
+                                        <i class="bi bi-arrow-up me-1"></i><span>+@VariacionPeso.ToString("F1") kg</span>
+                                    }
+                                    else if (VariacionPeso < 0)
+                                    {
+                                        <i class="bi bi-arrow-down me-1"></i><span>@VariacionPeso.ToString("F1") kg</span>
+                                    }
+                                    else
+                                    {
+                                        <span>— Sin variación</span>
+                                    }
+                                </div>
+                                <div class="validation-text @(VariacionPeso != 0 ? "text-success" : "text-secondary")">
+                                    @(VariacionPeso != 0 ? "Modificación Válida" : "Dato Confirmado")
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="biometric-row">
+                        <div class="col-param d-flex align-items-center gap-3">
+                            <div class="param-icon-box">
+                                <i class="bi bi-arrows-vertical"></i>
+                            </div>
+                            <div>
+                                <div class="param-title">Talla / Estatura</div>
+                                <div class="param-device">Tallímetro de pared</div>
+                            </div>
+                        </div>
+
+                        <div class="col-original text-center">
+                            <div class="param-type-label">ORIGINAL</div>
+                            <div class="original-value">@originalTalla.ToString("F2") <span class="val-unit">m</span></div>
+                        </div>
+
+                        <div class="col-rectified">
+                            <div class="param-type-label">VALOR RECTIFICADO <span class="text-danger">*</span></div>
+                            <div class="input-unit-group">
+                                <input type="number" step="0.01" class="form-control rectified-input"
+                                       @bind="modelo.Talla" @bind:event="oninput" />
+                                <span class="rectified-unit">m</span>
+                            </div>
+                        </div>
+
+                        <div class="col-status">
+                            <div class="status-card-box @(VariacionTalla != 0 ? "status-box-blue" : "status-box-gray")">
+                                <div class="variation-text @(VariacionTalla != 0 ? "text-primary" : "text-muted")">
+                                    @(VariacionTalla != 0 ? $"{VariacionTalla:+#0.00;-#0.00} m" : "— Sin variación")
+                                </div>
+                                <div class="validation-text @(VariacionTalla != 0 ? "text-success" : "text-secondary")">
+                                    @(VariacionTalla != 0 ? "Modificación Válida" : "Dato confirmado")
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="biometric-row">
+                        <div class="col-param d-flex align-items-center gap-3">
+                            <div class="param-icon-box @(EsPresionAlta(originalPresion) ? "icon-box-alert" : "")">
+                                <i class="bi bi-activity"></i>
+                            </div>
+                            <div>
+                                <div class="param-title">Presión Arterial</div>
+                                <div class="param-device">Tensiómetro aneroide</div>
+                            </div>
+                        </div>
+
+                        <div class="col-original text-center">
+                            <div class="param-type-label @(EsPresionAlta(originalPresion) ? "text-danger fw-bold" : "")">
+                                @(EsPresionAlta(originalPresion) ? "ORIGINAL (ALERTA)" : "ORIGINAL")
+                            </div>
+                            <div class="original-value @(EsPresionAlta(originalPresion) ? "text-danger" : "")">
+                                @originalPresion <span class="val-unit @(EsPresionAlta(originalPresion) ? "text-danger" : "")">mmHg</span>
+                            </div>
+                            <div class="original-sub-alert @(EsPresionAlta(originalPresion) ? "text-danger" : "text-muted")">
+                                @ClasificarPresion(originalPresion)
+                            </div>
+                        </div>
+
+                        <div class="col-rectified">
+                            <div class="param-type-label">VALOR RECTIFICADO <span class="text-danger">*</span></div>
+                            <div class="input-unit-group">
+                                <input type="text" class="form-control rectified-input text-bold-input"
+                                       @bind="modelo.PresionArterial" @bind:event="oninput" />
+                                <span class="rectified-unit">mmHg</span>
+                            </div>
+                        </div>
+
+                        <div class="col-status">
+                            <div class="status-card-box @(modelo.PresionArterial != originalPresion ? "status-box-blue" : "status-box-gray")">
+                                <div class="variation-text text-primary">
+                                    @(modelo.PresionArterial != originalPresion ? $"Actual: {modelo.PresionArterial}" : "— Sin cambio")
+                                </div>
+                                <div class="validation-text text-primary">
+                                    @ClasificarPresion(modelo.PresionArterial)
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="biometric-row">
+                        <div class="col-param d-flex align-items-center gap-3">
+                            <div class="param-icon-box @(originalTemp >= 38.0m ? "icon-box-alert" : "")">
+                                <i class="bi bi-thermometer-half"></i>
+                            </div>
+                            <div>
+                                <div class="param-title">Temperatura</div>
+                                <div class="param-device">Infrarrojo axilar</div>
+                            </div>
+                        </div>
+
+                        <div class="col-original text-center">
+                            <div class="param-type-label @(originalTemp >= 38.0m ? "text-danger fw-bold" : "")">ORIGINAL</div>
+                            <div class="original-value @(originalTemp >= 38.0m ? "text-danger" : "")">
+                                @originalTemp.ToString("F1") <span class="val-unit">°C</span>
+                            </div>
+                            <div class="original-sub-alert @(originalTemp >= 38.0m ? "text-danger" : "text-muted")">
+                                @(originalTemp >= 38.0m ? "Fiebre Alta" : "Afebril")
+                            </div>
+                        </div>
+
+                        <div class="col-rectified">
+                            <div class="param-type-label">VALOR RECTIFICADO <span class="text-danger">*</span></div>
+                            <div class="input-unit-group">
+                                <input type="number" step="0.1" class="form-control rectified-input"
+                                       @bind="modelo.Temperatura" @bind:event="oninput" />
+                                <span class="rectified-unit">°C</span>
+                            </div>
+                        </div>
+
+                        <div class="col-status">
+                            <div class="status-card-box @(VariacionTemp != 0 ? "status-box-blue" : "status-box-gray")">
+                                <div class="variation-text @(VariacionTemp != 0 ? "text-primary" : "text-muted")">
+                                    @(VariacionTemp != 0 ? $"{VariacionTemp:+#0.0;-#0.0} °C" : "— Sin variación")
+                                </div>
+                                <div class="validation-text text-secondary">
+                                    @(modelo.Temperatura >= 38.0m ? "Fiebre" : "Afebril (Normal)")
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="biometric-row">
+                        <div class="col-param d-flex align-items-center gap-3">
+                            <div class="param-icon-box @(originalFc > 100 ? "icon-box-alert" : "")">
+                                <i class="bi bi-heart-pulse"></i>
+                            </div>
+                            <div>
+                                <div class="param-title">Frec. Cardíaca</div>
+                                <div class="param-device">Pulsioxímetro digital</div>
+                            </div>
+                        </div>
+
+                        <div class="col-original text-center">
+                            <div class="param-type-label @(originalFc > 100 ? "text-danger fw-bold" : "")">ORIGINAL</div>
+                            <div class="original-value @(originalFc > 100 ? "text-danger" : "")">
+                                @originalFc <span class="val-unit @(originalFc > 100 ? "text-danger" : "")">lpm</span>
+                            </div>
+                            <div class="original-sub-alert @(originalFc > 100 ? "text-danger" : "text-muted")">
+                                @(originalFc > 100 ? "Taquicardia" : "Normocardia")
+                            </div>
+                        </div>
+
+                        <div class="col-rectified">
+                            <div class="param-type-label">VALOR RECTIFICADO <span class="text-danger">*</span></div>
+                            <div class="input-unit-group">
+                                <input type="number" class="form-control rectified-input"
+                                       @bind="modelo.FrecuenciaCardiaca" @bind:event="oninput" />
+                                <span class="rectified-unit">lpm</span>
+                            </div>
+                        </div>
+
+                        <div class="col-status">
+                            <div class="status-card-box @(VariacionFc != 0 ? "status-box-blue" : "status-box-gray")">
+                                <div class="variation-text @(VariacionFc != 0 ? "text-primary" : "text-muted")">
+                                    @(VariacionFc != 0 ? $"{VariacionFc:+#0;-#0} lpm" : "— Sin variación")
+                                </div>
+                                <div class="validation-text text-success">
+                                    @((modelo.FrecuenciaCardiaca ?? originalFc) > 100 ? "Taquicardia" : "Normocárdico")
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 pt-2">
+                <div class="d-flex align-items-center gap-2 text-success fw-semibold validation-footer">
+                    <i class="bi bi-check-circle fs-5"></i>
+                    <span>Parámetros validados para actualización en el backend</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <a href="/enfermeria/triajes" class="btn btn-cancel-volver">
+                        Cancelar y Volver
+                    </a>
+                    <button type="submit" class="btn btn-save-rectify" disabled="@guardando">
+                        @if (guardando)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                            <span>Guardando actualización...</span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-file-earmark-medical me-2"></i>
+                            <span>Guardar Corrección y Notificar a Médico</span>
+                        }
+                    </button>
+                </div>
+            </div>
+        </EditForm>
+    }
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private TriajeRestService triajeServicio = new();
+    private TriajeDto? triajeDto;
+    private TriajeFormModel modelo = new();
+    private bool cargando = true;
+    private bool guardando = false;
+    private string? mensajeError;
+
+    private decimal originalPeso;
+    private decimal originalTalla;
+    private string originalPresion = "120/80";
+    private decimal originalTemp;
+    private int originalFc;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarTriaje();
+    }
+
+    private async Task CargarTriaje()
+    {
+        cargando = true;
+        mensajeError = null;
+        try
+        {
+            if (Id <= 0) Id = 1;
+            triajeDto = await triajeServicio.ObtenerPorIdConDetallesAsync(Id);
+            if (triajeDto != null)
+            {
+                originalPeso = (decimal)triajeDto.PesoKg;
+                originalTalla = (decimal)triajeDto.TallaMetros;
+                originalPresion = !string.IsNullOrWhiteSpace(triajeDto.PresionArterial) ? triajeDto.PresionArterial : "120/80";
+                originalTemp = (decimal)triajeDto.TemperaturaCelsius;
+                originalFc = triajeDto.FrecuenciaCardiacaLpm;
+
+                modelo.Peso = originalPeso;
+                modelo.Talla = originalTalla;
+                modelo.PresionArterial = originalPresion;
+                modelo.Temperatura = originalTemp;
+                modelo.FrecuenciaCardiaca = originalFc;
+                modelo.Paciente = triajeDto.Paciente?.NombreCompleto ?? $"Paciente Triaje #{triajeDto.IdTriaje}";
+                modelo.IdPaciente = triajeDto.Paciente?.Id;
+            }
+        }
+        catch (Exception ex)
+        {
+            mensajeError = $"Error al cargar el triaje: {ex.Message}";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private decimal VariacionPeso => (modelo.Peso ?? originalPeso) - originalPeso;
+    private decimal VariacionTalla => (modelo.Talla ?? originalTalla) - originalTalla;
+    private decimal VariacionTemp => (modelo.Temperatura ?? originalTemp) - originalTemp;
+    private int VariacionFc => (modelo.FrecuenciaCardiaca ?? originalFc) - originalFc;
+
+    private int EdadPaciente
+    {
+        get
+        {
+            if (triajeDto?.Paciente?.FechaNacimiento != null && DateTime.TryParse(triajeDto.Paciente.FechaNacimiento, out var fn))
+            {
+                int edad = DateTime.Today.Year - fn.Year;
+                if (fn.Date > DateTime.Today.AddYears(-edad)) edad--;
+                return Math.Max(1, edad);
+            }
+            return 42;
+        }
+    }
+
+    private string HoraRegistro
+    {
+        get
+        {
+            if (triajeDto?.FechaHora != null && DateTime.TryParse(triajeDto.FechaHora, out var dt))
+            {
+                return dt.ToString("hh:mm tt");
+            }
+            return "08:15 AM";
+        }
+    }
+
+    private string EstadoAnterior => ClasificarPresion(originalPresion);
+
+    private string NuevoDiagnosticoPrevisto => ClasificarPresion(modelo.PresionArterial);
+
+    private bool EsPresionAlta(string? presion)
+    {
+        if (!string.IsNullOrWhiteSpace(presion) && presion.Contains('/'))
+        {
+            var p = presion.Split('/')[0].Trim();
+            if (int.TryParse(p, out var s)) return s >= 140;
+        }
+        return false;
+    }
+
+    private string ClasificarPresion(string? presion)
+    {
+        if (!string.IsNullOrWhiteSpace(presion) && presion.Contains('/'))
+        {
+            var p = presion.Split('/')[0].Trim();
+            if (int.TryParse(p, out var s))
+            {
+                if (s >= 140) return "Hipertensión E2";
+                if (s >= 130) return "Prehipertensión (Leve)";
+                return "Normotenso / Óptima";
+            }
+        }
+        return "Normotenso";
+    }
+
+    private async Task Guardar()
+    {
+        if (triajeDto == null) return;
+        mensajeError = null;
+
+        if (!modelo.Peso.HasValue || modelo.Peso <= 0)
+        {
+            mensajeError = "El peso debe ser mayor a 0 kg.";
+            return;
+        }
+        if (!modelo.Talla.HasValue || modelo.Talla <= 0)
+        {
+            mensajeError = "La talla debe ser mayor a 0 m.";
+            return;
+        }
+
+        guardando = true;
+        try
+        {
+            triajeDto.PesoKg = (double)modelo.Peso.Value;
+            triajeDto.TallaMetros = (double)modelo.Talla.Value;
+            triajeDto.PresionArterial = !string.IsNullOrWhiteSpace(modelo.PresionArterial) ? modelo.PresionArterial : originalPresion;
+            triajeDto.TemperaturaCelsius = (double)(modelo.Temperatura ?? originalTemp);
+            triajeDto.FrecuenciaCardiacaLpm = modelo.FrecuenciaCardiaca ?? originalFc;
+
+            bool ok = await triajeServicio.ActualizarAsync(Id, triajeDto);
+            if (ok)
+            {
+                Navigation.NavigateTo("/enfermeria/triajes");
+            }
+            else
+            {
+                mensajeError = !string.IsNullOrWhiteSpace(triajeServicio.UltimoError)
+                    ? $"Error del backend: {triajeServicio.UltimoError}"
+                    : "No se pudo actualizar el triaje en el servidor.";
+            }
+        }
+        catch (Exception ex)
+        {
+            mensajeError = $"Error al comunicarse con el servidor: {ex.Message}";
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+}

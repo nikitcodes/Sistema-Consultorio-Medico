@@ -1,0 +1,346 @@
+@page "/medico/ordenes-laboratorio/nueva/{AtencionId:int?}"
+@attribute [Authorize(Roles = "MEDICO")]
+@layout MainLayout
+@inject NavigationManager NavManager
+@inject UserSessionService UserSession
+
+<PageTitle>Solicitar Orden de Laboratorio - Vizvall</PageTitle>
+
+<div class="card border-0 shadow-sm rounded-3 mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h1 class="h5 fw-bold mb-0">Solicitar Orden de Laboratorio</h1>
+        @if (AtencionId.HasValue)
+        {
+            <span class="badge bg-primary">Atención Médica #@AtencionId</span>
+        }
+    </div>
+    <div class="card-body">
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                @mensajeError
+                <button type="button" class="btn-close" @onclick="() => mensajeError = null"></button>
+            </div>
+        }
+
+        <EditForm Model="modelo" OnValidSubmit="Guardar">
+            <DataAnnotationsValidator />
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label for="vz-solicitarordenla-1" class="form-label fw-semibold">Paciente</label>
+                    @if (AtencionId.HasValue && AtencionId.Value > 0 && pacienteId.HasValue)
+                    {
+                        <input id="vz-solicitarordenla-1" type="text" class="form-control bg-light" value="@modelo.Paciente" readonly />
+                    }
+                    else
+                    {
+                        <select id="vz-solicitarordenla-1" class="form-select" value="@(pacienteId ?? 0)" @onchange="OnPacienteSeleccionado">
+                            <option value="0">-- Seleccione un paciente --</option>
+                            @if (catalogoPacientes != null)
+                            {
+                                @foreach (var pac in catalogoPacientes)
+                                {
+                                    <option value="@pac.Id">@pac.NombreCompleto (@pac.Dni)</option>
+                                }
+                            }
+                        </select>
+                    }
+                    <ValidationMessage For="@(() => modelo.Paciente)" class="text-danger small" />
+                </div>
+                <div class="col-md-4">
+                    <label for="vz-solicitarordenla-2" class="form-label fw-semibold">Examen de Laboratorio</label>
+                    <select id="vz-solicitarordenla-2" class="form-select" value="@examenSeleccionadoId" @onchange="OnExamenSeleccionado">
+                        <option value="0">-- Seleccione un examen de laboratorio --</option>
+                        @if (catalogoExamenes != null)
+                        {
+                            @foreach (var ex in catalogoExamenes)
+                            {
+                                <option value="@ex.IdServicio">@ex.Nombre (@ex.Codigo - S/ @ex.PrecioBase.ToString("0.00"))</option>
+                            }
+                        }
+                    </select>
+                    <ValidationMessage For="@(() => modelo.ExamenLaboratorio)" class="text-danger small" />
+                </div>
+                <div class="col-md-4">
+                    <label for="vz-solicitarordenla-3" class="form-label fw-semibold">Médico Solicitante</label>
+                    <InputText id="vz-solicitarordenla-3" class="form-control bg-light" @bind-Value="modelo.MedicoSolicitante" placeholder="Nombre del médico tratante" readonly />
+                    <ValidationMessage For="@(() => modelo.MedicoSolicitante)" class="text-danger small" />
+                </div>
+            </div>
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-danger" disabled="@guardando">
+                    @if (guardando)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1"></span>
+                    }
+                    <i class="bi bi-file-earmark-plus me-1"></i>Emitir Orden
+                </button>
+                <a href="/medico/atenciones" class="btn btn-outline-secondary">Volver a Atenciones</a>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h2 class="h6 fw-bold mb-0">Órdenes de Laboratorio Registradas</h2>
+        <button class="btn btn-outline-secondary btn-sm" @onclick="CargarOrdenes">
+            <i class="bi bi-arrow-clockwise me-1"></i>Actualizar
+        </button>
+    </div>
+    <div class="card-body">
+        <div class="mb-3 d-flex gap-2 flex-wrap">
+            @foreach (var estado in Enum.GetValues<EstadoMuestra>())
+            {
+                <span class="badge rounded-pill bg-secondary-subtle text-dark border">@estado</span>
+            }
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>N° Orden</th>
+                        <th>Fecha</th>
+                        <th>Paciente</th>
+                        <th>Examen</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (listaOrdenes == null)
+                    {
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-3">
+                                <div class="spinner-border spinner-border-sm text-danger me-2" role="status"></div>
+                                Cargando órdenes...
+                            </td>
+                        </tr>
+                    }
+                    else if (!listaOrdenes.Any())
+                    {
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-3">No hay órdenes registradas.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var ord in listaOrdenes)
+                        {
+                            <tr>
+                                <td><span class="badge bg-light text-dark border">@(string.IsNullOrWhiteSpace(ord.CodigoOrden) ? $"ORD-{ord.IdOrden:D4}" : ord.CodigoOrden)</span></td>
+                                <td>@ord.FechaTomaMuestra</td>
+                                <td class="fw-semibold">@(ord.Paciente?.NombreCompleto ?? "Paciente")</td>
+                                <td>@(ord.Examen?.Nombre ?? "Examen")</td>
+                                <td>
+                                    <span class="badge @(ord.EstadoMuestra == "RESULTADO_SUBIDO" ? "bg-success" : "bg-warning text-dark")">
+                                        @(ord.EstadoMuestra ?? "PENDIENTE")
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int? AtencionId { get; set; }
+
+    private OrdenLaboratorioRestService servicioOrden = new();
+    private AtencionMedicaRestService servicioAtencion = new();
+    private ExamenLaboratorioRestService servicioExamen = new();
+    private PacienteRestService servicioPaciente = new();
+
+    private OrdenLaboratorioFormModel modelo = new();
+    private List<OrdenLaboratorioDto>? listaOrdenes;
+    private List<ExamenLaboratorioDto>? catalogoExamenes;
+    private List<PacienteDto>? catalogoPacientes;
+    private int examenSeleccionadoId = 0;
+    private string? mensajeError;
+    private bool guardando = false;
+    private int? medicoSolicitanteId;
+    private int? pacienteId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        medicoSolicitanteId = UserSession.PersonaId;
+        if (!string.IsNullOrWhiteSpace(UserSession.NombreCompleto))
+        {
+            modelo.MedicoSolicitante = UserSession.NombreCompleto;
+        }
+
+        try
+        {
+            catalogoExamenes = await servicioExamen.ListarAsync() ?? new List<ExamenLaboratorioDto>();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al cargar catálogo de exámenes: {ex.Message}");
+            catalogoExamenes = new List<ExamenLaboratorioDto>();
+        }
+
+        if (AtencionId.HasValue && AtencionId.Value > 0)
+        {
+            modelo.AtencionMedicaId = AtencionId.Value;
+
+            try
+            {
+                var atencion = await servicioAtencion.ObtenerPorIdAsync(AtencionId.Value);
+                if (atencion != null)
+                {
+                    var pac = atencion.CitaAsociada?.Paciente ?? atencion.HistoriaClinica?.Paciente;
+                    if (pac != null)
+                    {
+                        pacienteId = pac.Id > 0 ? pac.Id : null;
+                        modelo.Paciente = pac.NombreCompleto;
+                    }
+
+                    var med = atencion.CitaAsociada?.Medico ?? atencion.Medico;
+                    if (med != null)
+                    {
+                        if (med.Id > 0) medicoSolicitanteId = med.Id;
+                        if (!string.IsNullOrWhiteSpace(med.NombreCompleto))
+                            modelo.MedicoSolicitante = med.NombreCompleto;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al precargar atención: {ex.Message}");
+            }
+        }
+
+        if (!pacienteId.HasValue)
+        {
+            try
+            {
+                catalogoPacientes = await servicioPaciente.ListarAsync() ?? new List<PacienteDto>();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al cargar catálogo de pacientes: {ex.Message}");
+                catalogoPacientes = new List<PacienteDto>();
+            }
+        }
+
+        await CargarOrdenes();
+    }
+
+    private async Task CargarOrdenes()
+    {
+        try
+        {
+            var todas = await servicioOrden.ListarAsync() ?? new List<OrdenLaboratorioDto>();
+            if (AtencionId.HasValue && AtencionId.Value > 0)
+            {
+                todas = todas.Where(o => o.AtencionMedica?.IdAtencion == AtencionId.Value).ToList();
+            }
+            else if (UserSession.PersonaId is int medicoId && medicoId > 0)
+            {
+                todas = todas.Where(o => o.MedicoSolicitante?.Id == medicoId).ToList();
+            }
+            listaOrdenes = todas.OrderByDescending(o => o.IdOrden).ToList();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al cargar órdenes de laboratorio: {ex.Message}");
+            listaOrdenes = new List<OrdenLaboratorioDto>();
+        }
+    }
+
+    private void OnPacienteSeleccionado(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int id) && id > 0)
+        {
+            pacienteId = id;
+            var pac = catalogoPacientes?.FirstOrDefault(x => x.Id == id);
+            modelo.Paciente = pac?.NombreCompleto ?? string.Empty;
+        }
+        else
+        {
+            pacienteId = null;
+            modelo.Paciente = string.Empty;
+        }
+    }
+
+    private void OnExamenSeleccionado(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int id) && id > 0)
+        {
+            examenSeleccionadoId = id;
+            var ex = catalogoExamenes?.FirstOrDefault(x => x.IdServicio == id);
+            modelo.ExamenLaboratorio = ex?.Nombre ?? string.Empty;
+        }
+        else
+        {
+            examenSeleccionadoId = 0;
+            modelo.ExamenLaboratorio = string.Empty;
+        }
+    }
+
+    private async Task Guardar()
+    {
+        mensajeError = null;
+
+        int idPacienteFinal = pacienteId ?? 0;
+        if (idPacienteFinal <= 0)
+        {
+            mensajeError = "Seleccione un paciente válido.";
+            return;
+        }
+
+        int idMedicoFinal = medicoSolicitanteId ?? UserSession.PersonaId ?? 0;
+        if (idMedicoFinal <= 0)
+        {
+            mensajeError = "No se pudo identificar al médico solicitante de la sesión actual.";
+            return;
+        }
+
+        var examenSeleccionado = catalogoExamenes?.FirstOrDefault(x => x.IdServicio == examenSeleccionadoId);
+        if (examenSeleccionado == null)
+        {
+            mensajeError = "Seleccione un examen de laboratorio válido del catálogo.";
+            return;
+        }
+
+        guardando = true;
+
+        try
+        {
+            var dto = new OrdenLaboratorioDto
+            {
+                CodigoOrden = $"ORD-{DateTime.Now:HHmmss}",
+                Paciente = new PacienteDto { Id = idPacienteFinal },
+                MedicoSolicitante = new MedicoDto { Id = idMedicoFinal },
+                Examen = new ExamenLaboratorioDto { IdServicio = examenSeleccionado.IdServicio },
+                EstadoMuestra = EstadoMuestra.PENDIENTE_TOMA.ToString(),
+                FechaTomaMuestra = DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss"),
+                AtencionMedica = (modelo.AtencionMedicaId.HasValue && modelo.AtencionMedicaId.Value > 0)
+                    ? new AtencionMedicaDto { IdAtencion = modelo.AtencionMedicaId.Value }
+                    : null
+            };
+
+            bool ok = await servicioOrden.InsertarAsync(dto);
+
+            if (ok)
+            {
+                NavManager.NavigateTo("/medico/atenciones");
+            }
+            else
+            {
+                mensajeError = $"Error al emitir la orden: {servicioOrden.UltimoError ?? "error en servicio"}";
+            }
+        }
+        catch (Exception ex)
+        {
+            mensajeError = $"Excepción al emitir la orden: {ex.Message}";
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+}

@@ -1,0 +1,381 @@
+/* HistoriaClinica_paciente — Tokenized for Light & Dark modes */
+.hc-encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--vz-space-5);
+    padding: var(--vz-space-6);
+    background-color: var(--vz-surface);
+    border: 1px solid var(--vz-border);
+    border-radius: var(--vz-radius-xl);
+    box-shadow: var(--vz-shadow-xs);
+}
+
+.hc-informacion {
+    flex: 1 1 320px;
+    min-width: 0;
+}
+
+.hc-etiquetas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--vz-space-2);
+    margin-bottom: var(--vz-space-2);
+}
+
+.hc-codigo,
+.hc-estado {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.7rem;
+    border-radius: var(--vz-radius-full);
+    font-size: var(--vz-text-xs);
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.hc-codigo {
+    background-color: var(--vz-table-head-bg);
+    color: var(--vz-table-head-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.hc-estado {
+    background-color: var(--vz-success-soft);
+    color: var(--vz-success-text);
+    border: 1px solid var(--vz-success-border);
+}
+
+.hc-punto {
+    width: 7px;
+    height: 7px;
+    border-radius: var(--vz-radius-full);
+    background-color: currentColor;
+}
+
+.hc-titulo {
+    margin: 0 0 var(--vz-space-1);
+    color: var(--vz-text);
+    font-size: var(--vz-text-2xl);
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.hc-paciente {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--vz-space-2);
+    margin: 0;
+    color: var(--vz-text-secondary);
+    font-size: var(--vz-text-base);
+}
+
+.hc-paciente strong {
+    color: var(--vz-text);
+    font-weight: 600;
+}
+
+.hc-descargar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--vz-space-2);
+    padding: 0.75rem 1.25rem;
+    min-height: 44px;
+    border: 0;
+    border-radius: var(--vz-radius-md);
+    background-color: var(--vz-primary);
+    color: var(--vz-text-inverse);
+    font-family: inherit;
+    font-size: var(--vz-text-sm);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--vz-duration-fast) var(--vz-ease);
+}
+
+.hc-descargar:hover {
+    background-color: var(--vz-primary-hover);
+}
+
+.hc-filtros {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--vz-space-3);
+    padding: var(--vz-space-4);
+    margin-top: var(--vz-space-5);
+    background-color: var(--vz-surface);
+    border: 1px solid var(--vz-border);
+    border-radius: var(--vz-radius-lg);
+}
+
+.hc-buscador {
+    display: flex;
+    align-items: center;
+    gap: var(--vz-space-3);
+    flex: 1 1 260px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 var(--vz-space-4);
+    background-color: var(--vz-surface-subtle);
+    border: 1px solid var(--vz-border);
+    border-radius: var(--vz-radius-md);
+    color: var(--vz-text-secondary);
+}
+
+.hc-buscador:focus-within {
+    border-color: var(--vz-primary);
+    box-shadow: var(--vz-focus-ring);
+}
+
+.hc-buscador input {
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    box-shadow: none;
+    background: transparent;
+    color: var(--vz-text);
+    font-family: inherit;
+    font-size: var(--vz-text-sm);
+}
+
+.hc-buscador button {
+    border: 0;
+    padding: 0.25rem;
+    background: transparent;
+    color: var(--vz-text-muted);
+    cursor: pointer;
+}
+
+.hc-especialidad {
+    display: flex;
+    align-items: center;
+    gap: var(--vz-space-2);
+    max-width: 100%;
+    min-height: 44px;
+    padding: 0.45rem 0.85rem;
+    border-radius: var(--vz-radius-md);
+    background-color: var(--vz-surface-subtle);
+    border: 1px solid var(--vz-border);
+    color: var(--vz-text);
+}
+
+.hc-especialidad select {
+    min-width: 0;
+    max-width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--vz-text);
+    font-family: inherit;
+    font-size: var(--vz-text-sm);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.hc-especialidad:focus-within {
+    border-color: var(--vz-primary);
+    box-shadow: var(--vz-focus-ring);
+}
+
+.hc-tabla-contenedor {
+    margin-top: var(--vz-space-4);
+    border: 1px solid var(--vz-border);
+    border-radius: var(--vz-radius-lg);
+    overflow-x: auto;
+    background-color: var(--vz-surface);
+}
+
+.hc-tabla {
+    width: 100%;
+    min-width: 720px;
+    margin: 0;
+    border-collapse: collapse;
+    border-spacing: 0;
+    background-color: var(--vz-surface);
+    color: var(--vz-text);
+}
+
+.hc-tabla thead {
+    background-color: var(--vz-table-head-bg);
+    color: var(--vz-table-head-text);
+}
+
+.hc-tabla th {
+    padding: 0.85rem 1.1rem;
+    color: var(--vz-table-head-text);
+    text-align: left;
+    font-size: var(--vz-text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.hc-tabla td {
+    padding: 0.95rem 1.1rem;
+    background-color: var(--vz-surface);
+    border-bottom: 1px solid var(--vz-border);
+    vertical-align: middle;
+}
+
+.hc-tabla tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.hc-tabla .hc-accion {
+    text-align: right;
+}
+
+.hc-dato-principal {
+    color: var(--vz-text);
+    font-size: var(--vz-text-sm);
+    font-weight: 600;
+}
+
+.hc-dato-secundario {
+    margin-top: 2px;
+    color: var(--vz-text-muted);
+    font-size: var(--vz-text-xs);
+}
+
+.hc-medico-especialidad {
+    margin-top: 2px;
+    color: var(--vz-primary-text);
+    font-size: var(--vz-text-xs);
+    font-weight: 600;
+}
+
+.hc-estado-atencion {
+    display: inline-block;
+    padding: 0.25rem 0.65rem;
+    border-radius: var(--vz-radius-full);
+    background-color: var(--vz-surface-subtle);
+    color: var(--vz-text-secondary);
+    border: 1px solid var(--vz-border);
+    font-size: var(--vz-text-xs);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.hc-estado-atencion.hc-atendida {
+    background-color: var(--vz-success-soft);
+    color: var(--vz-success-text);
+    border-color: var(--vz-success-border);
+}
+
+.hc-boton-detalle {
+    padding: 0.5rem 1rem;
+    min-height: 38px;
+    border: 1px solid var(--vz-border-strong);
+    border-radius: var(--vz-radius-md);
+    background-color: var(--vz-surface-subtle);
+    color: var(--vz-text);
+    font-family: inherit;
+    font-size: var(--vz-text-xs);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--vz-duration-fast) var(--vz-ease), border-color var(--vz-duration-fast) var(--vz-ease), color var(--vz-duration-fast) var(--vz-ease);
+}
+
+.hc-boton-detalle:hover {
+    background-color: var(--vz-primary);
+    border-color: var(--vz-primary);
+    color: var(--vz-text-inverse);
+}
+
+.hc-paginacion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--vz-space-3);
+    padding: 0.85rem var(--vz-space-5);
+    background-color: var(--vz-surface-subtle);
+    border-top: 1px solid var(--vz-border);
+    color: var(--vz-text-secondary);
+}
+
+.hc-conteo {
+    display: flex;
+    align-items: center;
+    gap: var(--vz-space-2);
+    font-size: var(--vz-text-xs);
+}
+
+.hc-conteo > i {
+    font-size: var(--vz-text-md);
+}
+
+.hc-conteo strong {
+    font-weight: 600;
+    color: var(--vz-text);
+}
+
+.hc-paginas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.hc-pagina {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 38px;
+    height: 38px;
+    padding: 0 0.65rem;
+    border: 1px solid var(--vz-border);
+    border-radius: var(--vz-radius-sm);
+    background-color: var(--vz-surface);
+    color: var(--vz-text);
+    font-family: inherit;
+    font-size: var(--vz-text-sm);
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color var(--vz-duration-fast) var(--vz-ease);
+}
+
+.hc-navegar {
+    gap: 0.45rem;
+    padding: 0 0.85rem;
+}
+
+.hc-pagina:hover:not(:disabled) {
+    background-color: var(--vz-surface-hover);
+}
+
+.hc-pagina.hc-pagina-activa {
+    background-color: var(--vz-primary);
+    border-color: var(--vz-primary);
+    color: var(--vz-text-inverse);
+    font-weight: 700;
+}
+
+.hc-pagina:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+@media (max-width: 767.98px) {
+    .hc-encabezado {
+        padding: var(--vz-space-4);
+    }
+
+    .hc-titulo {
+        font-size: var(--vz-text-xl);
+    }
+
+    .hc-descargar {
+        width: 100%;
+    }
+
+    .hc-paginacion {
+        padding: var(--vz-space-3) var(--vz-space-4);
+    }
+}

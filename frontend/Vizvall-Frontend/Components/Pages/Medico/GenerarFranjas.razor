@@ -1,0 +1,460 @@
+﻿@page "/medico/agenda/generar"
+@attribute [Authorize(Roles = "MEDICO")]
+@layout MainLayout
+@inject NavigationManager Nav
+@inject UserSessionService UserSession
+@using System.Globalization
+
+<PageTitle>Generar Franjas - Vizvall</PageTitle>
+
+<div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">Generar Franjas Automáticamente</h1>
+    <p class="text-body-secondary mb-0">
+        Crea franjas de atención por cada fecha del rango. Marca las que quieras dejar libres para ti.
+    </p>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4">
+    <div class="card-body p-4">
+        <EditForm EditContext="editContext">
+            <DataAnnotationsValidator />
+
+            <div class="row g-3">
+                <div class="col-md-6 col-xl-3">
+                    <label for="vz-generarfranjas-1" class="form-label fw-semibold">ID del médico</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-person-vcard"></i></span>
+                        <InputNumber id="vz-generarfranjas-1" class="form-control" @bind-Value="modelo.IdMedico" />
+                    </div>
+                    <ValidationMessage For="@(() => modelo.IdMedico)" class="text-danger small" />
+                </div>
+                <div class="col-md-6 col-xl-3">
+                    <label for="vz-generarfranjas-2" class="form-label fw-semibold">Desde</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-calendar3"></i></span>
+                        <InputDate id="vz-generarfranjas-2" class="form-control" @bind-Value="modelo.Desde" />
+                    </div>
+                    <ValidationMessage For="@(() => modelo.Desde)" class="text-danger small" />
+                </div>
+                <div class="col-md-6 col-xl-3">
+                    <label for="vz-generarfranjas-3" class="form-label fw-semibold">Hasta</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-calendar3"></i></span>
+                        <InputDate id="vz-generarfranjas-3" class="form-control" @bind-Value="modelo.Hasta" />
+                    </div>
+                    <ValidationMessage For="@(() => modelo.Hasta)" class="text-danger small" />
+                </div>
+                <div class="col-md-6 col-xl-3">
+                    <label for="vz-generarfranjas-4" class="form-label fw-semibold">Minutos por cita</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-clock"></i></span>
+                        <InputNumber id="vz-generarfranjas-4" class="form-control" @bind-Value="modelo.MinutosPorCita" />
+                    </div>
+                    <ValidationMessage For="@(() => modelo.MinutosPorCita)" class="text-danger small" />
+                </div>
+
+                <div class="col-md-6 col-xl-3">
+                    <label for="vz-generarfranjas-5" class="form-label fw-semibold">Hora de inicio</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-clock"></i></span>
+                        <InputDate id="vz-generarfranjas-5" Type="InputDateType.Time" class="form-control" @bind-Value="modelo.HoraInicio" />
+                    </div>
+                    <ValidationMessage For="@(() => modelo.HoraInicio)" class="text-danger small" />
+                </div>
+                <div class="col-md-6 col-xl-3">
+                    <label for="vz-generarfranjas-6" class="form-label fw-semibold">Hora de fin</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-clock"></i></span>
+                        <InputDate id="vz-generarfranjas-6" Type="InputDateType.Time" class="form-control" @bind-Value="modelo.HoraFin" />
+                    </div>
+                    <ValidationMessage For="@(() => modelo.HoraFin)" class="text-danger small" />
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <span class="form-label fw-semibold d-flex align-items-center gap-2">
+                    <i class="bi bi-calendar-week" aria-hidden="true"></i> Días de la semana
+                </span>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var d in diasSemana)
+                        {
+                            var dia = d.Dia;
+                            var activo = diasSel.Contains(dia);
+                            var diaId = $"vz-dia-{(int)dia}";
+                            <label for="@diaId" class="vz-dia @(activo ? "activo" : "")">
+                                <input id="@diaId" type="checkbox" class="form-check-input m-0" checked="@activo"
+                                       @onchange="e => ToggleDia(dia, (bool)(e.Value ?? false))" />
+                                <span>@d.Corto</span>
+                            </label>
+                        }
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-outline-dark d-flex align-items-center gap-2"
+                                disabled="@(cargandoPrevia || generando)" @onclick="Previsualizar">
+                            @if (cargandoPrevia)
+                            {
+                                <span class="spinner-border spinner-border-sm"></span>
+                            }
+                            else
+                            {
+                                <i class="bi bi-eye"></i>
+                            }
+                            Previsualizar
+                        </button>
+                        <button type="button" class="btn btn-danger d-flex align-items-center gap-2"
+                                disabled="@(!PuedeGenerar)" @onclick="Generar">
+                            @if (generando)
+                            {
+                                <span class="spinner-border spinner-border-sm"></span>
+                            }
+                            else
+                            {
+                                <i class="bi bi-lightning-charge-fill"></i>
+                            }
+                            Generar horarios
+                        </button>
+                        <button type="button" class="btn btn-light d-flex align-items-center gap-2"
+                                disabled="@generando" @onclick="Cancelar">
+                            <i class="bi bi-x-lg"></i> Cancelar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </EditForm>
+
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <div class="alert alert-danger d-flex align-items-start gap-2 mt-4 mb-0" role="alert">
+                <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+                <div class="flex-grow-1">@mensajeError</div>
+                <button type="button" class="btn-close" @onclick="() => mensajeError = null"></button>
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(mensajeExito))
+        {
+            <div class="alert alert-success d-flex align-items-center gap-2 mt-4 mb-0" role="alert">
+                <i class="bi bi-check-circle-fill"></i>
+                <div class="flex-grow-1">
+                    @mensajeExito <a href="/medico/agenda" class="alert-link ms-1">Ver agenda</a>
+                </div>
+                <button type="button" class="btn-close" @onclick="() => mensajeExito = null"></button>
+            </div>
+        }
+
+        @if (vista != null)
+        {
+            var franjas = Franjas;
+
+            @if (Desactualizada)
+            {
+                <div class="alert alert-warning d-flex align-items-center gap-2 mt-4 mb-0" role="alert">
+                    <i class="bi bi-arrow-repeat"></i>
+                    Cambiaste los datos de la solicitud. Vuelve a presionar <strong class="mx-1">Previsualizar</strong> para poder generar.
+                </div>
+            }
+            else if (TotalACrear == 0)
+            {
+                <div class="alert alert-warning d-flex align-items-center gap-2 mt-4 mb-0" role="alert">
+                    <i class="bi bi-exclamation-circle-fill"></i>
+                    Dejaste todas las franjas libres para ti: no se creará ninguna.
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-success d-flex align-items-center gap-2 mt-4 mb-0" role="alert">
+                    <i class="bi bi-check-circle-fill fs-5"></i>
+                    <div>
+                        Se crearán <strong>@TotalACrear</strong> franjas en <strong>@Fechas.Count</strong> fecha(s).
+                        @if (libres.Count > 0)
+                        {
+                            <span class="text-body-secondary">(@libres.Count por día quedan libres para ti)</span>
+                        }
+                    </div>
+                </div>
+            }
+
+            <div class="row g-4 mt-1 @(Desactualizada ? "vz-desactualizada" : "")">
+                <div class="col-lg-7">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h6 fw-bold d-flex align-items-center gap-2 mb-0">
+                            <i class="bi bi-calendar3"></i> Franjas por día
+                        </h2>
+                        @if (libres.Count > 0)
+                        {
+                            <button type="button" class="btn btn-link btn-sm text-decoration-none p-0" @onclick="() => libres.Clear()">
+                                Limpiar marcas
+                            </button>
+                        }
+                    </div>
+
+                    <div class="table-responsive vz-tabla-scroll">
+                        <table class="table table-striped align-middle mb-0">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th class="text-center" style="width: 60px;">#</th>
+                                    <th class="text-center">Inicio</th>
+                                    <th class="text-center">Fin</th>
+                                    <th class="text-center">Libre para mí</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (int i = 0; i < franjas.Count; i++)
+                                {
+                                    var f = franjas[i];
+                                    var numero = i + 1;
+                                    var esLibre = libres.Contains(f.Inicio);
+                                    <tr class="@(esLibre ? "vz-franja-libre" : "")">
+                                        <td class="text-center">@numero</td>
+                                        <td class="text-center">@f.Inicio</td>
+                                        <td class="text-center">@f.Fin</td>
+                                        <td class="text-center">
+                                            <input type="checkbox" class="form-check-input"
+                                                   checked="@esLibre"
+                                                   title="Marcar para dejar esta franja libre para ti"
+                                                   @onchange="e => ToggleLibre(f.Inicio, (bool)(e.Value ?? false))" />
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="col-lg-5">
+                    <h2 class="h6 fw-bold d-flex align-items-center gap-2 mb-3">
+                        <i class="bi bi-calendar-check"></i> Fechas que se crearán
+                    </h2>
+
+                    <div class="vz-panel">
+                        @foreach (var g in FechasPorDia)
+                        {
+                            <div class="vz-dia-grupo">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-semibold">@NombreDia(g.Key)</span>
+                                    <span class="badge text-bg-secondary rounded-pill">@g.Count()</span>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2">
+                                    @foreach (var fecha in g)
+                                    {
+                                        <span class="vz-fecha-chip">@fecha.ToString("dd/MM", Es)</span>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="row g-2 mt-1 text-center">
+                        <div class="col-4">
+                            <div class="vz-stat">
+                                <div class="vz-stat-num">@franjas.Count</div>
+                                <div class="vz-stat-lbl">franjas por día</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="vz-stat">
+                                <div class="vz-stat-num text-danger">@libres.Count</div>
+                                <div class="vz-stat-lbl">libres para ti</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="vz-stat">
+                                <div class="vz-stat-num text-success">@TotalACrear</div>
+                                <div class="vz-stat-lbl">se crearán</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+
+@code {
+    private static readonly CultureInfo Es = new("es-ES");
+
+    private static readonly (DayOfWeek Dia, string Corto, string Largo)[] diasSemana =
+    {
+        (DayOfWeek.Monday,    "Lun", "Lunes"),
+        (DayOfWeek.Tuesday,   "Mar", "Martes"),
+        (DayOfWeek.Wednesday, "Mié", "Miércoles"),
+        (DayOfWeek.Thursday,  "Jue", "Jueves"),
+        (DayOfWeek.Friday,    "Vie", "Viernes"),
+        (DayOfWeek.Saturday,  "Sáb", "Sábado"),
+        (DayOfWeek.Sunday,    "Dom", "Domingo")
+    };
+
+    private readonly HorarioPlantillaRestService servicio = new();
+    private readonly GenerarFranjasFormModel modelo = new();
+    private EditContext editContext = default!;
+
+    private readonly HashSet<DayOfWeek> diasSel = new()
+    {
+        DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday
+    };
+
+    private VistaPreviaDto? vista;
+    private string? claveVista;
+    private string? claveHoras;
+
+    private readonly HashSet<string> libres = new();
+
+    private bool cargandoPrevia;
+    private bool generando;
+    private string? mensajeError;
+    private string? mensajeExito;
+
+    protected override void OnInitialized()
+    {
+        if (UserSession.IsAuthenticated && UserSession.PersonaId.HasValue && !modelo.IdMedico.HasValue)
+        {
+            modelo.IdMedico = UserSession.PersonaId.Value;
+        }
+        editContext = new EditContext(modelo);
+    }
+
+    private List<TramoDto> Franjas => vista?.Resultado?.Franjas ?? new();
+    private List<string> Fechas => vista?.Fechas ?? new();
+    private int TotalACrear => Franjas.Count(f => !libres.Contains(f.Inicio)) * Fechas.Count;
+    private bool Desactualizada => vista != null && ClaveActual() != claveVista;
+    private bool PuedeGenerar => vista != null && !Desactualizada && TotalACrear > 0 && !generando && !cargandoPrevia;
+
+    private IEnumerable<IGrouping<DayOfWeek, DateOnly>> FechasPorDia =>
+        Fechas
+            .Select(f => DateOnly.TryParse(f, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : default)
+            .Where(d => d != default)
+            .GroupBy(d => d.DayOfWeek)
+            .OrderBy(g => ((int)g.Key + 6) % 7);   // lunes primero
+
+    private static string NombreDia(DayOfWeek dia) => diasSemana.First(x => x.Dia == dia).Largo;
+
+    private static string Fmt(DateTime? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
+    private static string Fmt(TimeOnly? t) => t?.ToString("HH:mm:ss", CultureInfo.InvariantCulture) ?? string.Empty;
+
+    private string ClaveHoras() => $"{Fmt(modelo.HoraInicio)}|{Fmt(modelo.HoraFin)}|{modelo.MinutosPorCita}";
+
+    private string ClaveActual() =>
+        $"{Fmt(modelo.Desde)}|{Fmt(modelo.Hasta)}|{ClaveHoras()}|" +
+        string.Join(",", diasSel.OrderBy(d => ((int)d + 6) % 7));
+
+    private SolicitudGeneracionDto ConstruirSolicitud(bool incluirLibres) => new()
+    {
+        IdMedico = modelo.IdMedico ?? 0,
+        FechaDesde = Fmt(modelo.Desde),
+        FechaHasta = Fmt(modelo.Hasta),
+        DiasSemana = diasSemana.Where(d => diasSel.Contains(d.Dia))
+                               .Select(d => d.Dia.ToString().ToUpperInvariant())   // "MONDAY", "TUESDAY"...
+                               .ToList(),
+        HoraInicio = Fmt(modelo.HoraInicio),
+        HoraFin = Fmt(modelo.HoraFin),
+        MinutosPorCita = modelo.MinutosPorCita ?? 0,
+        FranjasLibres = incluirLibres ? libres.OrderBy(x => x).ToList() : new()
+    };
+
+    private bool ValidarFormulario()
+    {
+        mensajeError = null;
+        mensajeExito = null;
+
+        if (!editContext.Validate()) return false;
+
+        if (diasSel.Count == 0)
+        {
+            mensajeError = "Elige al menos un día de la semana.";
+            return false;
+        }
+        if (modelo.Hasta!.Value < modelo.Desde!.Value)
+        {
+            mensajeError = "La fecha final no puede ser anterior a la fecha inicial.";
+            return false;
+        }
+        if (modelo.HoraFin!.Value <= modelo.HoraInicio!.Value)
+        {
+            mensajeError = "La hora de fin debe ser posterior a la hora de inicio.";
+            return false;
+        }
+        return true;
+    }
+
+    private async Task Previsualizar()
+    {
+        if (cargandoPrevia || !ValidarFormulario()) return;
+
+        cargandoPrevia = true;
+        try
+        {
+            var resp = await servicio.PrevisualizarAsync(ConstruirSolicitud(incluirLibres: false));
+
+            if (resp?.Resultado == null || resp.Resultado.Franjas.Count == 0)
+            {
+                vista = null;
+                claveVista = null;
+                claveHoras = null;
+                libres.Clear();
+                mensajeError = servicio.UltimoError ?? "No se pudo calcular la vista previa.";
+                return;
+            }
+
+            var horas = ClaveHoras();
+            if (horas != claveHoras) libres.Clear();
+            claveHoras = horas;
+            libres.IntersectWith(resp.Resultado.Franjas.Select(f => f.Inicio));
+
+            vista = resp;
+            claveVista = ClaveActual();
+        }
+        finally
+        {
+            cargandoPrevia = false;
+        }
+    }
+
+    private async Task ToggleDia(DayOfWeek dia, bool marcado)
+    {
+        if (marcado) diasSel.Add(dia); else diasSel.Remove(dia);
+        mensajeError = null;
+        mensajeExito = null;
+
+        if (vista != null) await Previsualizar();
+    }
+
+    private void ToggleLibre(string inicio, bool marcado)
+    {
+        if (marcado) libres.Add(inicio); else libres.Remove(inicio);
+    }
+
+    private async Task Generar()
+    {
+        if (!PuedeGenerar) return;
+
+        mensajeError = null;
+        mensajeExito = null;
+        generando = true;
+        try
+        {
+            var dto = ConstruirSolicitud(incluirLibres: true);
+            var resp = await servicio.GenerarAsync(dto);
+
+            if (resp == null)
+            {
+                mensajeError = servicio.UltimoError ?? "No se pudieron generar las franjas.";
+                return;
+            }
+
+            mensajeExito = $"Se crearon {resp.FranjasCreadas} franja(s) para el médico {dto.IdMedico}.";
+            vista = null;
+            claveVista = null;
+            claveHoras = null;
+            libres.Clear();
+        }
+        finally
+        {
+            generando = false;
+        }
+    }
+
+    private void Cancelar() => Nav.NavigateTo("/medico/agenda");
+}

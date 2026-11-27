@@ -1,0 +1,128 @@
+@page "/registro"
+@layout AuthLayout
+@using Model.Dtos
+@inject NavigationManager Navigation
+
+<PageTitle>Registro de Paciente - Vizvall</PageTitle>
+
+<div class="card auth-card">
+    <div class="card-body p-4 p-md-5">
+        <div class="text-center mb-4">
+            <h1 class="h4 fw-bold mb-1">Registro de Paciente</h1>
+            <p class="text-muted small mb-0">Cree su cuenta para acceder a reservas, recetas e historial</p>
+        </div>
+
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <div class="alert alert-danger d-flex align-items-center gap-2 small" role="alert">
+                <i class="bi bi-exclamation-triangle-fill flex-shrink-0" aria-hidden="true"></i>
+                <div>@mensajeError</div>
+            </div>
+        }
+
+        <EditForm Model="modelo" OnValidSubmit="ManejarSubmit">
+            <DataAnnotationsValidator />
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="regDni">DNI</label>
+                    <InputText id="regDni" class="form-control vz-tabular" @bind-Value="modelo.Dni" placeholder="8 dígitos" />
+                    <ValidationMessage For="@(() => modelo.Dni)" class="text-danger small" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="regFechaNac">Fecha de nacimiento</label>
+                    <InputDate id="regFechaNac" class="form-control vz-tabular" @bind-Value="modelo.FechaNacimiento" />
+                    <ValidationMessage For="@(() => modelo.FechaNacimiento)" class="text-danger small" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="regNombres">Nombres</label>
+                    <InputText id="regNombres" class="form-control" @bind-Value="modelo.Nombres" placeholder="Nombres completos" />
+                    <ValidationMessage For="@(() => modelo.Nombres)" class="text-danger small" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="regApellidos">Apellidos</label>
+                    <InputText id="regApellidos" class="form-control" @bind-Value="modelo.Apellidos" placeholder="Apellidos completos" />
+                    <ValidationMessage For="@(() => modelo.Apellidos)" class="text-danger small" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="regTelefono">Teléfono</label>
+                    <InputText id="regTelefono" class="form-control vz-tabular" @bind-Value="modelo.Telefono" placeholder="987654321" />
+                    <ValidationMessage For="@(() => modelo.Telefono)" class="text-danger small" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="regCorreo">Correo electrónico</label>
+                    <InputText id="regCorreo" type="email" class="form-control" @bind-Value="modelo.Correo" placeholder="paciente@correo.com" />
+                    <ValidationMessage For="@(() => modelo.Correo)" class="text-danger small" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="regEmergencia">Contacto de emergencia</label>
+                    <InputText id="regEmergencia" class="form-control" @bind-Value="modelo.ContactoEmergencia" placeholder="Nombre completo y teléfono de contacto" />
+                    <ValidationMessage For="@(() => modelo.ContactoEmergencia)" class="text-danger small" />
+                </div>
+                <div class="col-12">
+                    <div class="alert alert-info small mb-0 d-flex gap-2">
+                        <i class="bi bi-key-fill flex-shrink-0" aria-hidden="true"></i>
+                        <div>
+                            Su cuenta se creará con <b>usuario = su DNI</b> y <b>contraseña = su DNI</b>.
+                            Podrá verla y cambiarla luego en <b>Mi Cuenta</b>.
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary w-100 py-2 mt-4" disabled="@isSubmitting">
+                @if (isSubmitting)
+                {
+                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span><span>Creando cuenta...</span>
+                }
+                else
+                {
+                    <i class="bi bi-check-circle" aria-hidden="true"></i><span>Crear Cuenta de Paciente</span>
+                }
+            </button>
+        </EditForm>
+        <div class="text-center mt-4 pt-3 border-top">
+            <span class="text-muted small">¿Ya tiene una cuenta?</span>
+            <a href="/login" class="text-primary fw-semibold text-decoration-none ms-1">
+                Iniciar sesión <i class="bi bi-arrow-right-short" aria-hidden="true"></i>
+            </a>
+        </div>
+    </div>
+</div>
+
+@code {
+    private RegistroPacienteFormModel modelo = new();
+    private string? mensajeError;
+    private bool isSubmitting = false;
+
+    private async Task ManejarSubmit()
+    {
+        isSubmitting = true;
+        mensajeError = null;
+        try
+        {
+            var dto = new RegistroPacienteRequestDto
+            {
+                Dni = modelo.Dni.Trim(),
+                Nombres = modelo.Nombres.Trim(),
+                Apellidos = modelo.Apellidos.Trim(),
+                Telefono = modelo.Telefono.Trim(),
+                Correo = modelo.Correo.Trim(),
+                FechaNacimiento = modelo.FechaNacimiento?.ToString("yyyy-MM-dd") ?? "",
+                ContactoEmergencia = modelo.ContactoEmergencia.Trim()
+            };
+            var servicio = new AuthRestService();
+            var sesion = await servicio.RegistrarPacienteAsync(dto);
+            if (sesion == null)
+                throw new InvalidOperationException(servicio.UltimoError ?? "No se pudo completar el registro.");
+
+            Navigation.NavigateTo("/login?registrado=1", forceLoad: true);
+        }
+        catch (Exception ex)
+        {
+            mensajeError = ex.Message;
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+}

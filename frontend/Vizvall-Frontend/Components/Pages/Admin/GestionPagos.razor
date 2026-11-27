@@ -1,0 +1,293 @@
+@inject UserSessionService UserSession
+@page "/admin/pagos"
+@attribute [Authorize(Roles = "ADMINISTRADOR")]
+@layout MainLayout
+
+<PageTitle>Gestión de Pagos - Vizvall</PageTitle>
+
+<div class="card">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h1 class="h5 fw-bold mb-0">Gestión de Pagos</h1>
+        <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@ocupado" @onclick="RecargarVistaActual" title="Recargar bandeja actual">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Actualizar
+        </button>
+    </div>
+    <div class="card-body">
+        <div class="mb-3 d-flex gap-2 flex-wrap" role="tablist" aria-label="Filtrar pagos por estado o bandeja">
+            <button type="button"
+                    class="btn btn-sm @(vistaActiva == "verificacion" ? "btn-primary" : "btn-outline-secondary")"
+                    disabled="@ocupado"
+                    @onclick='() => CargarBandeja("verificacion", "verificacion")'>
+                Por verificar
+            </button>
+            <button type="button"
+                    class="btn btn-sm @(vistaActiva == "por-reembolsar" ? "btn-primary" : "btn-outline-secondary")"
+                    disabled="@ocupado"
+                    @onclick='() => CargarBandeja("por-reembolsar", "por-reembolsar")'>
+                Por reembolsar
+            </button>
+            <button type="button"
+                    class="btn btn-sm @(vistaActiva == "estancados" ? "btn-primary" : "btn-outline-secondary")"
+                    disabled="@ocupado"
+                    @onclick='() => CargarBandeja("estancados?minutos=120", "estancados")'>
+                Sin atender (120 min)
+            </button>
+            <button type="button"
+                    class="btn btn-sm @(vistaActiva == "PAGADO_TOTAL" ? "btn-primary" : "btn-outline-secondary")"
+                    disabled="@ocupado"
+                    @onclick='() => FiltrarPor("PAGADO_TOTAL")'>
+                Pagados
+            </button>
+            <button type="button"
+                    class="btn btn-sm @(vistaActiva == "REEMBOLSADO" ? "btn-primary" : "btn-outline-secondary")"
+                    disabled="@ocupado"
+                    @onclick='() => FiltrarPor("REEMBOLSADO")'>
+                Reembolsados
+            </button>
+            <button type="button"
+                    class="btn btn-sm @(vistaActiva == "TODOS" ? "btn-primary" : "btn-outline-secondary")"
+                    disabled="@ocupado"
+                    @onclick="CargarDatos">
+                Todos
+            </button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(mensajeAviso))
+        {
+            <div class="alert alert-info alert-dismissible fade show" role="alert">
+                @mensajeAviso
+                <button type="button" class="btn-close" @onclick="() => mensajeAviso = null"></button>
+            </div>
+        }
+
+        <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>N° Transacción</th>
+                        <th>Cita / Paciente</th>
+                        <th>Monto Total (S/)</th>
+                        <th>Reserva (S/)</th>
+                        <th>Descuento (S/)</th>
+                        <th>Estado</th>
+                        <th>Método de Pago</th>
+                        <th>Referencia</th>
+                        <th>Fecha de Pago</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (listaPagos == null)
+                    {
+                        <tr><td colspan="10" class="text-center py-3"><div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>Cargando pagos...</td></tr>
+                    }
+                    else if (!PagosFiltrados.Any())
+                    {
+                        <tr><td colspan="10" class="text-center text-muted py-3">No hay datos para mostrar</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var p in PagosFiltrados)
+                        {
+                            <tr>
+                                <td><span class="badge bg-light text-dark border">@p.CodigoTransaccion</span></td>
+                                <td>
+                                    @if (citasPorPago.TryGetValue(p.IdPago, out var cita))
+                                    {
+                                        <div class="fw-semibold small">@cita.CodigoCita</div>
+                                        <div class="small">@cita.Paciente?.Nombres @cita.Paciente?.Apellidos</div>
+                                        <div class="text-muted small">@cita.FechaCita @cita.HoraCita · @cita.EstadoCita</div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">—</span>
+                                    }
+                                </td>
+                                <td class="fw-bold vz-tabular">@p.MontoTotal.ToString("N2")</td>
+                                <td class="vz-tabular">@p.MontoReserva.ToString("N2")</td>
+                                <td class="vz-tabular">@p.MontoDescuento.ToString("N2")</td>
+                                <td>
+                                    <span class="badge @ObtenerBadgeEstado(p.EstadoPago)">
+                                        @(p.EstadoPago ?? "PENDIENTE")
+                                    </span>
+                                </td>
+                                <td><span class="badge bg-secondary-subtle text-dark">@(p.MetodoPago ?? "EFECTIVO")</span></td>
+                                <td>@(string.IsNullOrWhiteSpace(p.ReferenciaOperacion) ? "—" : p.ReferenciaOperacion)</td>
+                                <td>@(string.IsNullOrWhiteSpace(p.FechaPago) ? "—" : p.FechaPago)</td>
+                                <td class="text-end">
+                                    <button type="button" class="btn btn-outline-primary btn-sm" disabled="@ocupado" @onclick="() => Revisar(p)">Revisar pago</button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@if (seleccionado is { } pago)
+{
+    <div class="vz-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalRevisionPagoLabel">
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable w-100">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 id="modalRevisionPagoLabel" class="modal-title h5">Revisión · @pago.CodigoTransaccion</h2>
+            <button type="button" class="btn-close" aria-label="Cerrar" disabled="@ocupado" @onclick="() => seleccionado = null"></button>
+          </div>
+          <div class="modal-body">
+            <p>Verifica la operación contra los movimientos bancarios de la clínica.</p>
+            <dl><dt>Operación</dt><dd>@pago.ReferenciaOperacion</dd>
+                <dt>Comprobante (URL registrada)</dt><dd class="text-break">@pago.ComprobanteUrl</dd>
+                <dt>Plazo de verificación</dt><dd>@pago.FechaLimiteVerificacion</dd>
+                <dt>Última revisión</dt><dd>Administrador @pago.AdminRevisorId · @pago.FechaRevision · @pago.NotaRevision</dd>
+                <dt>Devolución</dt><dd>S/ @pago.MontoReembolsado.ToString("N2") · @pago.FechaReembolso</dd>
+            </dl>
+            <label for="vz-gestionpagos-1" class="form-label">Resolución</label>
+            <select id="vz-gestionpagos-1" class="form-select mb-2" @bind="nuevoEstado" disabled="@ocupado">
+                <option value="PAGADO_TOTAL">Aprobar pago total</option><option value="ADELANTO_PAGADO">Aprobar adelanto</option>
+                <option value="RECHAZADO">Rechazar evidencia</option><option value="EN_VERIFICACION">Reabrir revisión</option>
+                <option value="POR_REEMBOLSAR">Marcar por reembolsar</option>
+                @if (pago.EstadoPago == "POR_REEMBOLSAR") { <option value="REEMBOLSADO">Registrar devolución ejecutada</option> }
+            </select>
+            <label for="vz-gestionpagos-2" class="form-label">Monto verificado o devuelto (S/)</label>
+            <input id="vz-gestionpagos-2" class="form-control mb-2" type="number" min="0" step="0.01" @bind="monto" disabled="@ocupado" />
+            <label for="vz-gestionpagos-3" class="form-label">Razón del caso</label>
+            <select id="vz-gestionpagos-3" class="form-select mb-2" @bind="razon" disabled="@ocupado">@foreach (var r in razones) { <option value="@r">@r</option> }</select>
+            <label for="vz-gestionpagos-4" class="form-label">Nota de revisión / motivo del rechazo</label>
+            <textarea id="vz-gestionpagos-4" class="form-control mb-2" @bind="nota" disabled="@ocupado"></textarea>
+            <label for="vz-gestionpagos-5" class="d-block"><input id="vz-gestionpagos-5" type="checkbox" @bind="confirmado" disabled="@ocupado" /> Confirmo la revisión bancaria y la resolución indicada.</label>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-outline-secondary" disabled="@ocupado" @onclick="() => seleccionado = null">Cerrar</button>
+            <button class="btn btn-primary" disabled="@(ocupado || !confirmado)" @onclick="GuardarRevision">Guardar resolución</button>
+          </div>
+        </div>
+      </div>
+    </div>
+}
+
+@code {
+    private PagoRestService servicio = new();
+    private List<PagoDto>? listaPagos;
+    private string? filtroEstado;
+    private string vistaActiva = "verificacion";
+    private string? mensajeAviso;
+
+    private CitaMedicaRestService citasServicio = new();
+    private Dictionary<int, CitaMedicaDto> citasPorPago = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarCitas();
+        await CargarBandeja("verificacion", "verificacion");
+    }
+
+    private async Task CargarCitas()
+    {
+        var citas = await citasServicio.ListarAsync();
+        citasPorPago = citas
+            .Where(c => c.Pago != null && c.Pago.IdPago > 0)
+            .GroupBy(c => c.Pago!.IdPago)
+            .ToDictionary(g => g.Key, g => g.First());
+    }
+
+    private async Task CargarDatos()
+    {
+        ocupado = true;
+        try
+        {
+            await CargarCitas();
+            listaPagos = await servicio.ListarAsync();
+            mensajeAviso = servicio.UltimoError;
+            filtroEstado = null;
+            vistaActiva = "TODOS";
+        }
+        finally { ocupado = false; }
+    }
+
+    private async Task FiltrarPor(string estado)
+    {
+        await CargarDatos();
+        filtroEstado = estado;
+        vistaActiva = estado;
+    }
+
+    private async Task RecargarVistaActual()
+    {
+        if (vistaActiva == "verificacion") await CargarBandeja("verificacion", "verificacion");
+        else if (vistaActiva == "por-reembolsar") await CargarBandeja("por-reembolsar", "por-reembolsar");
+        else if (vistaActiva == "estancados") await CargarBandeja("estancados?minutos=120", "estancados");
+        else if (vistaActiva == "TODOS") await CargarDatos();
+        else await FiltrarPor(vistaActiva);
+    }
+
+    private IEnumerable<PagoDto> PagosFiltrados
+    {
+        get
+        {
+            if (listaPagos == null) return Enumerable.Empty<PagoDto>();
+            if (string.IsNullOrWhiteSpace(filtroEstado)) return listaPagos;
+            return listaPagos.Where(p => string.Equals(p.EstadoPago, filtroEstado, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    private string ObtenerBadgeEstado(string? estado)
+    {
+        return estado switch
+        {
+            "PAGADO_TOTAL" => "bg-success",
+            "ADELANTO_PAGADO" => "bg-info text-dark",
+            "REEMBOLSADO" => "bg-danger",
+            "POR_REEMBOLSAR" => "bg-danger-subtle text-dark",
+            "RECHAZADO" => "bg-dark",
+            _ => "bg-warning text-dark"
+        };
+    }
+
+    private bool ocupado;
+    private PagoDto? seleccionado;
+    private string nuevoEstado = "PAGADO_TOTAL", razon = "NINGUNO", nota = "";
+    private double monto;
+    private bool confirmado;
+    private static readonly string[] razones = { "NINGUNO", "PAGO_NO_CONFIRMADO", "DEVOLUCION_PENDIENTE", "RECLAMO_PACIENTE", "RESERVA_VENCIDA_CON_PAGO", "OPERACION_DUPLICADA" };
+    private void Revisar(PagoDto p)
+    {
+        seleccionado = p; nota = ""; razon = p.RazonCaso ?? "NINGUNO"; confirmado = false;
+        nuevoEstado = p.EstadoPago == "POR_REEMBOLSAR" ? "REEMBOLSADO" : "PAGADO_TOTAL";
+        monto = p.EstadoPago == "POR_REEMBOLSAR" ? p.MontoReembolsado : p.MontoReserva;
+    }
+    private async Task CargarBandeja(string ruta, string vista)
+    {
+        ocupado = true;
+        try
+        {
+            await CargarCitas();
+            listaPagos = await servicio.BandejaAsync(ruta);
+            filtroEstado = null;
+            vistaActiva = vista;
+            mensajeAviso = servicio.UltimoError;
+        }
+        finally { ocupado = false; }
+    }
+    private async Task GuardarRevision()
+    {
+        if (ocupado || seleccionado == null) return;
+        if (!UserSession.IsAuthenticated || UserSession.Rol != RolUsuario.Administrador || UserSession.PersonaId is not > 0)
+        { mensajeAviso = "Inicia sesión como administrador."; return; }
+        if (!confirmado || !double.IsFinite(monto) || monto < 0 || ((nuevoEstado is "PAGADO_TOTAL" or "ADELANTO_PAGADO" or "REEMBOLSADO") && monto <= 0) || (nuevoEstado == "RECHAZADO" && string.IsNullOrWhiteSpace(nota)))
+        { mensajeAviso = "Confirma la revisión, ingresa un monto válido y el motivo obligatorio para rechazar."; return; }
+        ocupado = true;
+        try
+        {
+            var resultado = nuevoEstado == "REEMBOLSADO"
+                ? await servicio.ReembolsarAsync(seleccionado.IdPago, UserSession.PersonaId.Value, monto, nota.Trim())
+                : await servicio.ValidarAsync(seleccionado.IdPago, UserSession.PersonaId.Value, nuevoEstado, razon, nota.Trim(), monto);
+            if (resultado == null) { mensajeAviso = servicio.UltimoError ?? "No se pudo guardar."; return; }
+            seleccionado = null;
+            await CargarBandeja("verificacion", "verificacion");
+            mensajeAviso = "Revisión registrada. Estado devuelto por el servidor: " + resultado.EstadoPago;
+        }
+        finally { ocupado = false; }
+    }
+}

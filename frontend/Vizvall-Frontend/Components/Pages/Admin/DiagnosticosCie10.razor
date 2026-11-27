@@ -1,0 +1,109 @@
+﻿@page "/admin/catalogos/diagnosticos"
+@attribute [Authorize(Roles = "ADMINISTRADOR")]
+@layout MainLayout
+
+<PageTitle>Catálogo Diagnósticos CIE-10 - Vizvall</PageTitle>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h1 class="h5 fw-bold mb-0">Catálogo de Diagnósticos CIE-10</h1>
+        <a href="/admin/catalogos/diagnosticos/nuevo" class="btn btn-danger btn-sm">Nuevo</a>
+    </div>
+    <div class="card-body">
+        <div class="input-group mb-3">
+            <input type="text" class="form-control" placeholder="Buscar por código, descripción o categoría..." @bind="filtroBusqueda" />
+            <button class="btn btn-outline-secondary" type="button" @onclick="StateHasChanged">Buscar</button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(mensajeAviso))
+        {
+            <div class="alert alert-info alert-dismissible fade show" role="alert">
+                @mensajeAviso
+                <button type="button" class="btn-close" @onclick="() => mensajeAviso = null"></button>
+            </div>
+        }
+
+        <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Código</th>
+                        <th>Descripción</th>
+                        <th>Categoría</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (listaDiagnosticos == null)
+                    {
+                        <tr><td colspan="4" class="text-center py-3"><div class="spinner-border spinner-border-sm text-danger me-2"></div>Cargando diagnósticos...</td></tr>
+                    }
+                    else if (!DiagnosticosFiltrados.Any())
+                    {
+                        <tr><td colspan="4" class="text-center text-muted py-3">No hay datos para mostrar</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var d in DiagnosticosFiltrados)
+                        {
+                            <tr>
+                                <td><span class="badge bg-danger-subtle text-danger font-monospace">@d.Codigo</span></td>
+                                <td>@d.Descripcion</td>
+                                <td><span class="badge bg-secondary-subtle text-dark">@d.Categoria</span></td>
+                                <td class="text-end">
+                                    <a href="/admin/catalogos/diagnosticos/@d.Id/editar" class="btn btn-outline-dark btn-sm me-1">Editar</a>
+                                    <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => Eliminar(d.Id)">Eliminar</button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@code {
+    private DiagnosticoCie10RestService servicio = new();
+    private List<DiagnosticoCie10Dto>? listaDiagnosticos;
+    private string filtroBusqueda = "";
+    private string? mensajeAviso;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        listaDiagnosticos = await servicio.ListarAsync();
+    }
+
+    private IEnumerable<DiagnosticoCie10Dto> DiagnosticosFiltrados
+    {
+        get
+        {
+            if (listaDiagnosticos == null) return Enumerable.Empty<DiagnosticoCie10Dto>();
+            if (string.IsNullOrWhiteSpace(filtroBusqueda)) return listaDiagnosticos;
+            return listaDiagnosticos.Where(d =>
+                (d.Codigo != null && d.Codigo.Contains(filtroBusqueda, StringComparison.OrdinalIgnoreCase)) ||
+                (d.Descripcion != null && d.Descripcion.Contains(filtroBusqueda, StringComparison.OrdinalIgnoreCase)) ||
+                (d.Categoria != null && d.Categoria.Contains(filtroBusqueda, StringComparison.OrdinalIgnoreCase))
+            );
+        }
+    }
+
+    private async Task Eliminar(int id)
+    {
+        bool ok = await servicio.EliminarAsync(id);
+        if (ok)
+        {
+            mensajeAviso = "Diagnóstico CIE-10 eliminado del catálogo.";
+            await CargarDatos();
+        }
+        else
+        {
+            mensajeAviso = "No se pudo eliminar el diagnóstico o el servicio backend no respondió.";
+        }
+    }
+}

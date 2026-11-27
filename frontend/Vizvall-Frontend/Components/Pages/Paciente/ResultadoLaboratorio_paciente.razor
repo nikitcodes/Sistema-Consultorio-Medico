@@ -1,0 +1,206 @@
+﻿@page "/paciente/resultados"
+@attribute [Authorize(Roles = "PACIENTE")]
+@inject UserSessionService UserSession
+@layout MainLayout
+@inject NavigationManager Navigation
+
+<PageTitle>Resultados de laboratorio - Vizvall</PageTitle>
+
+<div class="flex flex-col w-full">
+
+    <div class="lab-encabezado">
+        <div class="lab-ruta">
+            PORTAL PACIENTE /
+            <span>RESULTADOS</span>
+        </div>
+
+        <h1>Mis resultados de laboratorio</h1>
+    </div>
+
+    @if (cargando)
+    {
+        <div class="card border-0 shadow-sm rounded-4 p-5 text-center my-4">
+            <div class="spinner-border text-danger mx-auto mb-3" role="status"></div>
+            <p class="text-body-secondary mb-0">Cargando resultados y procedimientos...</p>
+        </div>
+    }
+    else
+    {
+        <details class="rp-seccion" open>
+            <summary class="rp-titulo">
+                <span class="rp-icono"><i class="bi bi-droplet" aria-hidden="true"></i></span>
+                <span class="rp-titulo-texto">
+                    <strong>Laboratorio</strong>
+                    <small>Consulta tus órdenes y resultados de análisis clínicos</small>
+                </span>
+                <span class="rp-cantidad">@listaOrdenes.Count</span>
+                <i class="bi bi-chevron-down rp-flecha" aria-hidden="true"></i>
+            </summary>
+            <div class="rp-contenido">
+                <div class="lab-barra">
+                    <div class="lab-filtros">
+                        <button type="button"
+                                class="lab-filtro @(filtro == "all" ? "lab-activo" : "")"
+                                @onclick='() => filtro = "all"'>
+                            TODOS
+                            <span class="lab-contador">@listaOrdenes.Count</span>
+                        </button>
+
+                        <button type="button"
+                                class="lab-filtro @(filtro == "ready" ? "lab-activo" : "")"
+                                @onclick='() => filtro = "ready"'>
+                            RESULTADO RECIBIDO
+                            <span class="lab-contador lab-verde">
+                                @listaOrdenes.Count(EsListo)
+                            </span>
+                        </button>
+
+                        <button type="button"
+                                class="lab-filtro @(filtro == "processing" ? "lab-activo" : "")"
+                                @onclick='() => filtro = "processing"'>
+                            PENDIENTE
+                            <span class="lab-contador lab-celeste">
+                                @listaOrdenes.Count(o => !EsListo(o))
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="laboratorio-listado">
+                    <div class="resultados-lista">
+                        @foreach (var o in OrdenesFiltradas)
+                        {
+                            var listo = EsListo(o);
+                            var medicoNombre = o.MedicoSolicitante?.NombreCompleto ?? "Dr(a). Médico Solicitante";
+                            var especialidad = o.MedicoSolicitante?.Especialidad ?? "Medicina General";
+                            var fechaStr = FormatearFecha(o.FechaTomaMuestra ?? o.FechaResultado);
+
+                            <article class="orden-resumen">
+                                <div class="orden-columna">
+                                    <div class="orden-numero">@o.CodigoOrden</div>
+
+                                    <div class="orden-fecha">
+                                        <i class="bi bi-calendar-event"></i>
+                                        @fechaStr
+                                    </div>
+
+                                    <div style="margin-top: -6px;">
+                                        <span class="resultado-estado @(listo ? "estado-listo" : "estado-proceso")">
+                                            <span class="resultado-punto"></span>
+                                            @(listo ? "RESULTADO RECIBIDO" : "MUESTRA EN PROCESO")
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="orden-columna" style="transform: translateY(-6px);">
+                                    <div class="orden-etiqueta">Médico solicitante</div>
+                                    <div class="orden-medico">@medicoNombre</div>
+                                    <div class="orden-especialidad">@especialidad</div>
+                                </div>
+
+                                <div class="orden-acciones">
+                                    <button type="button"
+                                            class="resultado-vista"
+                                            @onclick="() => AbrirMasInfo(o.CodigoOrden)">
+                                        <i class="bi bi-eye"></i>
+                                        Ver detalle
+                                    </button>
+                                </div>
+                            </article>
+                        }
+
+                        @if (!OrdenesFiltradas.Any())
+                        {
+                            <div class="resultado-vacio">
+                                <h3>No se encontraron resultados</h3>
+                                <p>No hay órdenes que coincidan con el filtro seleccionado.</p>
+                                <button type="button"
+                                        class="btn btn-danger"
+                                        @onclick="RestablecerFiltros">
+                                    Restablecer filtros
+                                </button>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </details>
+
+        
+    }
+
+</div>
+
+
+@code {
+    private OrdenLaboratorioRestService ordenServicio = new();
+    
+    private PacienteRestService pacienteServicio = new();
+
+    private int PacienteIdPorDefecto => UserSession.PersonaId ?? 0;
+    private int pacienteIdActual;
+
+    private bool cargando = true;
+    private string filtro = "all";
+
+    private List<OrdenLaboratorioDto> listaOrdenes = new();
+    
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        cargando = true;
+        try
+        {
+            var pac = await pacienteServicio.ObtenerPorIdAsync(PacienteIdPorDefecto);
+            if (pac != null) pacienteIdActual = pac.Id;
+
+            listaOrdenes = await ordenServicio.ListarPorPacienteAsync(pacienteIdActual);
+
+            
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ResultadoLaboratorio_paciente] Error al cargar: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private static bool EsListo(OrdenLaboratorioDto o)
+    {
+        var e = o.EstadoMuestra?.ToUpperInvariant() ?? "";
+        return e == "RESULTADO_RECIBIDO" || e == "ENTREGADA_AL_PACIENTE" || e == "READY";
+    }
+
+    private IEnumerable<OrdenLaboratorioDto> OrdenesFiltradas =>
+        listaOrdenes.Where(o =>
+        {
+            if (filtro == "ready") return EsListo(o);
+            if (filtro == "processing") return !EsListo(o);
+            return true;
+        });
+
+    private void RestablecerFiltros() => filtro = "all";
+
+    private void AbrirMasInfo(string codigoOrden)
+    {
+        Navigation.NavigateTo($"/paciente/resultados/{Uri.EscapeDataString(codigoOrden)}");
+    }
+
+    private static string FormatearFecha(string? f)
+    {
+        if (string.IsNullOrWhiteSpace(f)) return "Fecha pendiente";
+        if (DateTime.TryParse(f, out var dt))
+        {
+            return dt.ToString("dd/MM/yyyy — hh:mm tt");
+        }
+        return f;
+    }
+}

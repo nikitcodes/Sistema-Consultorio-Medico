@@ -1,0 +1,661 @@
+﻿@page "/paciente/citas_paciente"
+@attribute [Authorize(Roles = "PACIENTE")]
+@inject UserSessionService UserSession
+@layout MainLayout
+@using System.Globalization
+@using System.Text
+
+<PageTitle>Mis Citas - Vizvall</PageTitle>
+
+@if (mensaje is not null)
+{
+    <div class="alert alert-success alert-dismissible d-flex align-items-center" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@mensaje
+        <button type="button" class="btn-close" aria-label="Cerrar" @onclick="() => mensaje = null"></button>
+    </div>
+}
+
+<div class="card border-0 shadow-sm rounded-4 mb-3">
+    <div class="card-body p-3 d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-4">
+        <div>
+            <div class="small fw-bold text-danger text-uppercase mb-1">
+                Portal
+            </div>
+            <h1 class="h4 fw-bold mb-1">Mis Citas Médicas</h1>
+            <p class="small text-body-secondary mb-0">
+                Consulta, gestiona y reprograma tus citas en la red Vizvall.
+            </p>
+        </div>
+
+        <a href="/paciente/reservar_cita"
+           class="btn btn-danger btn-sm px-3">
+            <i class="bi bi-plus-circle me-1"></i>Reservar nueva cita
+        </a>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body p-2 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+        <div class="d-flex gap-1 overflow-auto">
+            @foreach (var t in pestanas)
+            {
+                var activa = tab == t.Id;
+
+                <button type="button"
+                        class="btn d-flex align-items-center gap-1 text-nowrap px-2 py-1 @(activa ? "btn-dark" : "btn-light")"
+                        @onclick="() => tab = t.Id">
+                    @t.Titulo
+                    <span class="badge rounded-pill @(activa ? "text-bg-light" : "text-bg-secondary")">
+                        @Cuenta(t.Id)
+                    </span>
+                </button>
+            }
+        </div>
+        <div class="input-group input-group-sm" style="width:360px;max-width:100%;">
+            <span class="input-group-text">
+                <i class="bi bi-search"></i>
+            </span>
+
+            <input class="form-control"
+                   placeholder="Buscar por médico o especialidad..."
+                   @bind="busqueda"
+                   @bind:event="oninput" />
+
+            @if (!string.IsNullOrWhiteSpace(busqueda))
+            {
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        aria-label="Limpiar búsqueda"
+                        @onclick="() => busqueda = string.Empty">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            }
+        </div>
+    </div>
+</div>
+
+@if (cargando)
+{
+    <div class="card border-0 shadow-sm rounded-4 p-5 text-center">
+        <div class="spinner-border text-danger mx-auto mb-3" role="status"></div>
+        <p class="text-body-secondary mb-0">Cargando citas médicas...</p>
+    </div>
+}
+else
+{
+    var lista = Filtradas();
+    @if (lista.Count == 0)
+    {
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body text-center p-5">
+                <i class="bi bi-search display-4 text-body-tertiary"></i>
+                <h2 class="h5 fw-bold mt-3">No se encontraron citas médicas</h2>
+                <p class="text-body-secondary">No tienes registros para este filtro. Puedes agendar una nueva consulta.</p>
+                <div class="d-flex justify-content-center gap-2">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="Restablecer">Restablecer filtros</button>
+                    <a href="/paciente/reservar_cita" class="btn btn-danger">Agendar consulta</a>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="d-flex flex-column gap-3">
+            @foreach (var c in lista)
+            {
+                var estado = c.EstadoCita ?? "PENDIENTE";
+                var (estadoClase, estadoIcono, estadoTexto) = ObtenerEstadoInfo(estado);
+                var medicoNombre = c.Medico?.NombreCompleto ?? "Médico Asignado";
+                var especialidad = NombreEspecialidad(c.Medico?.Especialidad);
+                var fecha = DateOnly.TryParse(c.FechaCita, out var f) ? f : DateOnly.FromDateTime(DateTime.Now);
+                var hora = TimeOnly.TryParse(c.HoraCita, out var h) ? h : new TimeOnly(9, 0);
+
+                <article class="card border-0 shadow-sm rounded-4">
+                    <div class="card-body p-4 d-flex flex-column gap-3">
+
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2"
+                             style="margin-top: -6px;">
+                            <span class="badge bg-body-secondary text-body d-inline-flex align-items-center gap-1 px-2 py-1"
+                                  style="font-size: 0.7rem;">
+                                <i class="bi bi-hash"></i>@c.CodigoCita
+                            </span>
+
+                            <span class="badge rounded-pill px-2 py-1 @estadoClase"
+                                  style="font-size: 0.7rem;">
+                                <i class="bi @estadoIcono me-1"></i>@estadoTexto
+                            </span>
+                        </div>
+
+                        <div class="rounded-3 bg-body-tertiary p-3">
+                            <div class="row g-3 align-items-center">
+
+                                <div class="col-lg-5 d-flex align-items-center gap-3">
+                                    <div class="rounded-3 bg-primary-subtle text-primary-emphasis fw-bold d-flex align-items-center justify-content-center flex-shrink-0"
+                                         style="width:56px;height:56px;"
+                                         aria-hidden="true">
+                                        @Iniciales(medicoNombre)
+                                    </div>
+
+                                    <div style="min-width:0;">
+                                        <div class="small fw-semibold text-danger text-uppercase">
+                                            @especialidad
+                                        </div>
+
+                                        <div class="fw-bold text-truncate">
+                                            Dr(a). @medicoNombre
+                                        </div>
+
+                                        <div class="small mt-1">
+                                            <i class="bi bi-calendar-event text-danger me-1"></i>
+                                            @fecha.ToString("dd/MM/yyyy") — @hora.ToString("hh:mm tt", CultureInfo.InvariantCulture)
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-lg-7">
+                                    <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
+                                        <button type="button"
+                                                class="btn btn-outline-secondary"
+                                                @onclick="() => AbrirDetalle(c)">
+                                            <i class="bi bi-eye me-1"></i>Ver detalle
+                                        </button>
+
+                                        @if (c.Pago?.IdPago > 0 && c.Pago.EstadoPago is "PENDIENTE" or "RECHAZADO" or "EN_VERIFICACION")
+                                        {
+                                            <button class="btn btn-outline-primary" @onclick="() => EditarEvidencia(c)">Registrar / corregir evidencia</button>
+                                        }
+                                        <span class="badge bg-light text-dark">
+                                            Pago: @FormatearEstadoPago(c.Pago?.EstadoPago)
+                                        </span>
+                                        @if (EsVigente(c))
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-dark"
+                                                    @onclick="() => AbrirReprogramar(c)">
+                                                <i class="bi bi-arrow-repeat me-1"></i>Reprogramar
+                                            </button>
+
+                                            <button type="button"
+                                                    class="btn btn-outline-danger"
+                                                    aria-label="@($"Cancelar cita {c.CodigoCita}")"
+                                                    @onclick="() => citaCancelar = c">
+                                                <i class="bi bi-x-circle me-1"></i>Cancelar
+                                            </button>
+                                        }
+
+                                        @if (string.Equals(c.EstadoCita, "ATENDIDA", StringComparison.OrdinalIgnoreCase) && c.IdAtencion.HasValue)
+                                        {
+                                            <a href="@($"/paciente/historiaclinica_paciente?atencionId={c.IdAtencion.Value}")"
+                                               class="btn btn-dark">
+                                                <i class="bi bi-file-earmark-medical me-1"></i>
+                                                Ver atención
+                                            </a>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+}
+
+@if (citaCancelar is not null)
+{
+    <div class="modal-backdrop fade show"></div>
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" @onclick="CerrarModales">
+        <div class="modal-dialog modal-dialog-centered" @onclick:stopPropagation="true">
+            <div class="modal-content border-0 rounded-4">
+                <div class="modal-header border-0">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="rounded-3 bg-danger-subtle text-danger d-flex align-items-center justify-content-center" style="width:40px;height:40px;">
+                            <i class="bi bi-exclamation-triangle fs-5"></i>
+                        </div>
+                        <div>
+                            <h2 class="modal-title h5 fw-bold mb-0">Cancelar consulta</h2>
+                            <div class="small text-body-secondary">Cita @citaCancelar.CodigoCita</div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" aria-label="Cerrar" @onclick="CerrarModales"></button>
+                </div>
+                <div class="modal-body">
+                    <p>¿Seguro que deseas cancelar la cita con <strong>Dr(a). @(citaCancelar.Medico?.NombreCompleto ?? "el médico")</strong>?</p>
+                    <p class="small text-body-secondary">Podrás reservar otra cita según la disponibilidad.</p>
+                    <label class="form-label small fw-semibold" for="motivoCancelacion">Motivo de cancelación (opcional)</label>
+                    <select id="motivoCancelacion" class="form-select" @bind="motivo">
+                        <option value="">Selecciona un motivo</option>
+                        <option>Incompatibilidad de horario</option>
+                        <option>Problemas de traslado o salud imprevistos</option>
+                        <option>Mejoría de síntomas / ya no es necesaria</option>
+                        <option>Otro motivo</option>
+                    </select>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CerrarModales">Cerrar</button>
+                    <button type="button" class="btn btn-danger" @onclick="ConfirmarCancelacion">
+                        <i class="bi bi-trash me-1"></i>Confirmar cancelación
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (citaRepro is not null)
+{
+    <div class="modal-backdrop fade show"></div>
+
+    <div class="modal fade show d-block overflow-auto"
+         tabindex="-1"
+         role="dialog"
+         aria-modal="true"
+         @onclick="CerrarModales">
+
+        <div class="modal-dialog modal-dialog-centered modal-lg"
+             @onclick:stopPropagation="true">
+
+            <div class="modal-content border-0 rounded-4">
+                <div class="modal-header border-0">
+                    <div>
+                        <h2 class="modal-title h5 fw-bold mb-1">
+                            Reprogramar cita @citaRepro.CodigoCita
+                        </h2>
+                        <div class="small text-body-secondary">
+                            Dr(a). @(citaRepro.Medico?.NombreCompleto ?? "Médico Asignado")
+                        </div>
+                    </div>
+
+                    <button type="button"
+                            class="btn-close"
+                            aria-label="Cerrar"
+                            @onclick="CerrarModales">
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <label for="fechaReprogramacion"
+                           class="fw-bold d-block mb-1"
+                           style="margin-top: -20px;">
+                        Elige la nueva fecha
+                    </label>
+
+                    <p class="small text-body-secondary mb-2">
+                        Pulsa el calendario. Solo puedes elegir fechas a partir de mañana.
+                    </p>
+
+                    <input id="fechaReprogramacion"
+                           type="date"
+                           class="form-control calendario-reprogramacion mb-4"
+                           min="@DateTime.Today.AddDays(1).ToString("yyyy-MM-dd")"
+                           @bind="fechaSel"
+                           @bind:after="ActualizarFechaReprogramacion" />
+
+                    <div class="fw-bold mb-3" style="margin-top: -10px;">
+                        Horarios disponibles del médico
+                    </div>
+
+                    @if (fechaSel is null)
+                    {
+                        <p class="text-body-secondary mb-0">
+                            Selecciona una fecha para consultar los turnos disponibles.
+                        </p>
+                    }
+                    else if (cargandoHorarios)
+                    {
+                        <div class="d-flex align-items-center gap-2 text-body-secondary">
+                            <span class="spinner-border spinner-border-sm" role="status"></span>
+                            <span>Consultando disponibilidad...</span>
+                        </div>
+                    }
+                    else if (horariosDisponibles.Count == 0)
+                    {
+                        <p class="text-body-secondary mb-0">
+                            No hay turnos disponibles para esta fecha. Selecciona otro día.
+                        </p>
+                    }
+                    else
+                    {
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach (var h in horariosDisponibles)
+                            {
+                                var elegido = horarioSel?.IdHorario == h.IdHorario;
+                                var clase = h.EstaReservado
+                                    ? "horario-ocupado"
+                                    : elegido
+                                        ? "btn-dark"
+                                        : "btn-outline-secondary";
+
+                                <button type="button"
+                                        class="btn horario-reprogramacion @clase"
+                                        disabled="@h.EstaReservado"
+                                        @onclick="() => horarioSel = h">
+                                    <span class="d-flex align-items-center justify-content-center gap-1">
+                                        <i class="bi @(h.EstaReservado ? "bi-lock" : elegido ? "bi-check-circle-fill" : "bi-clock")"></i>
+                                        <span class="@(h.EstaReservado ? "text-decoration-line-through" : "")">
+                                            @(h.Inicio != default ? h.Inicio.ToString("hh:mm tt", CultureInfo.InvariantCulture) : h.HoraInicio)
+                                        </span>
+                                    </span>
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <div class="modal-footer border-0" style="margin-top: -20px;">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CerrarModales">Cancelar</button>
+                    <button type="button"
+                            class="btn btn-danger"
+                            disabled="@(fechaSel is null || horarioSel is null)"
+                            @onclick="ConfirmarReprogramacion">
+                        Confirmar nueva fecha
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+
+@if (citaDetalle is not null)
+{
+    var f = DateOnly.TryParse(citaDetalle.FechaCita, out var dt) ? dt : DateOnly.FromDateTime(DateTime.Now);
+    var h = TimeOnly.TryParse(citaDetalle.HoraCita, out var tm) ? tm : new TimeOnly(9, 0);
+    var precio = (decimal)(citaDetalle.Pago?.MontoTotal ?? citaDetalle.ServicioMedico?.PrecioBase ?? 0);
+
+    <DetalleCita_popUp_paciente @bind-Visible="mostrarDetalle"
+                                Codigo="@citaDetalle.CodigoCita"
+                                Medico="@(citaDetalle.Medico?.NombreCompleto ?? "Sin médico")"
+                                Especialidad="@NombreEspecialidad(citaDetalle.Medico?.Especialidad)"
+                                Servicio="@(citaDetalle.ServicioMedico?.Nombre ?? "Consulta Médica")"
+                                Fecha="@f"
+                                Hora="@h"
+                                Estado="@(citaDetalle.EstadoCita ?? "PENDIENTE")"
+                                EstadoPago="@(citaDetalle.Pago?.EstadoPago ?? "PENDIENTE")"
+                                Pago="@citaDetalle.Pago"
+                                Monto="@precio"
+                                Indicaciones="@citaDetalle.Observaciones" />
+}
+
+@if (pagoEditar != null)
+{
+    <Pago_popUp_paciente @bind-Visible="mostrarEvidencia" IdPago="pagoEditar.IdPago" MetodoActual="pagoEditar.MetodoPago"
+        Monto="@((decimal)pagoEditar.MontoTotal)" OnPagoExitoso="EvidenciaRegistrada" />
+}
+
+@code {
+    private PagoDto? pagoEditar;
+    private bool mostrarEvidencia;
+    private async Task EditarEvidencia(CitaMedicaDto cita)
+    {
+        var servicioPago = new PagoRestService();
+        pagoEditar = cita.Pago == null ? null : await servicioPago.ObtenerPorIdAsync(cita.Pago.IdPago);
+        if (pagoEditar == null) { mensaje = servicioPago.UltimoError ?? "No se pudo cargar el pago."; return; }
+        mostrarEvidencia = true;
+    }
+    private async Task EvidenciaRegistrada()
+    {
+        mostrarDetalle = false;
+        await CargarDatos();
+        mensaje = "Evidencia registrada. En verificación de pago por administración.";
+    }
+    private static readonly CultureInfo Es = new("es-PE");
+
+    private CitaMedicaRestService citaServicio = new();
+    private HorarioPlantillaRestService horarioServicio = new();
+    private AtencionMedicaRestService atencionServicio = new();
+    private PacienteRestService pacienteServicio = new();
+
+    private int PacienteIdPorDefecto => UserSession.PersonaId ?? 0;
+    private int pacienteIdActual;
+
+    private enum Tab { Todas, Proximas, Atendidas, Canceladas }
+
+    private Tab tab = Tab.Todas;
+    private string busqueda = string.Empty;
+    private string? mensaje;
+    private string motivo = string.Empty;
+    private bool cargando = true;
+    private bool cargandoHorarios = false;
+
+    private CitaMedicaDto? citaCancelar;
+    private CitaMedicaDto? citaRepro;
+    private DateOnly? fechaSel;
+    private HorarioDisponibilidadDto? horarioSel;
+    private List<HorarioDisponibilidadDto> horariosDisponibles = new();
+
+    private CitaMedicaDto? citaDetalle;
+    private bool mostrarDetalle;
+
+    private readonly (Tab Id, string Titulo)[] pestanas =
+    {
+        (Tab.Todas, "Todas"),
+        (Tab.Proximas, "Próximas"),
+        (Tab.Atendidas, "Atendidas"),
+        (Tab.Canceladas, "Canceladas")
+    };
+
+    private List<CitaMedicaDto> listaCitas = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        cargando = true;
+        try
+        {
+            var p = await pacienteServicio.ObtenerPorIdAsync(PacienteIdPorDefecto);
+            if (p != null) pacienteIdActual = p.Id;
+
+            listaCitas = await citaServicio.ListarPorPacienteAsync(pacienteIdActual);
+
+            try
+            {
+                var atenciones = await atencionServicio.ListarAsync();
+                if (atenciones != null && atenciones.Any())
+                {
+                    foreach (var c in listaCitas)
+                    {
+                        var at = atenciones.FirstOrDefault(a => a.CitaAsociada?.IdCita == c.IdCita);
+                        if (at != null)
+                        {
+                            c.IdAtencion = at.IdAtencion;
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Citas_paciente] Error al cargar: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private static bool EsVigente(CitaMedicaDto c)
+    {
+        var e = c.EstadoCita?.ToUpperInvariant();
+        return e == "PENDIENTE" || e == "CONFIRMADA" || e == "TRIAJE_REALIZADO" || e == "REPROGRAMADA";
+    }
+
+    private static bool EnTab(CitaMedicaDto c, Tab t) => t switch
+    {
+        Tab.Proximas => EsVigente(c),
+        Tab.Atendidas => string.Equals(c.EstadoCita, "ATENDIDA", StringComparison.OrdinalIgnoreCase),
+        Tab.Canceladas => string.Equals(c.EstadoCita, "CANCELADA", StringComparison.OrdinalIgnoreCase),
+        _ => true
+    };
+
+    private int Cuenta(Tab t) => listaCitas.Count(c => EnTab(c, t));
+    private static string Normalizar(string? texto)
+    {
+        if (string.IsNullOrWhiteSpace(texto)) return string.Empty;
+        var descompuesto = texto.Replace('_', ' ').Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(descompuesto.Length);
+        foreach (var ch in descompuesto)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
+                sb.Append(ch);
+        }
+        return sb.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant();
+    }
+
+    private static string NombreEspecialidad(string? especialidad) =>
+        (especialidad ?? "MEDICINA_GENERAL").Replace("_", " ").ToUpperInvariant() switch
+        {
+            "MEDICINA GENERAL" => "Medicina General",
+            "CIRUGIA CARDIOVASCULAR" => "Cirugía Cardiovascular",
+            "GINECOLOGIA" => "Ginecología",
+            "TRAUMATOLOGIA" => "Traumatología",
+            "OFTALMOLOGIA" => "Oftalmología",
+            "NUTRICION" => "Nutrición",
+            "UROLOGIA" => "Urología",
+            "MEDICINA INTERNA" => "Medicina Interna",
+            var otro => CultureInfo.CurrentCulture.TextInfo.ToTitleCase(otro.ToLowerInvariant())
+        };
+
+    private bool Coincide(CitaMedicaDto c)
+    {
+        var terminos = Normalizar(busqueda).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (terminos.Length == 0) return true;
+
+        var texto = Normalizar($"{c.CodigoCita} {c.Medico?.NombreCompleto} {NombreEspecialidad(c.Medico?.Especialidad)}");
+        return terminos.All(t => texto.Contains(t));
+    }
+
+    private List<CitaMedicaDto> Filtradas() =>
+        listaCitas.Where(c => EnTab(c, tab) && Coincide(c))
+                  .OrderBy(c => EsVigente(c) ? 0 : 1)
+                  .ThenByDescending(c => c.FechaCita)
+                  .ToList();
+
+    private void Restablecer() { busqueda = string.Empty; tab = Tab.Todas; }
+
+    private void CerrarModales()
+    {
+        citaCancelar = null;
+        citaRepro = null;
+        fechaSel = null;
+        horarioSel = null;
+        horariosDisponibles.Clear();
+        motivo = string.Empty;
+    }
+
+    private async Task ConfirmarCancelacion()
+    {
+        if (citaCancelar is null) return;
+
+        citaCancelar.EstadoCita = "CANCELADA";
+        if (!string.IsNullOrWhiteSpace(motivo))
+        {
+            citaCancelar.Observaciones = $"Cancelada por paciente. Motivo: {motivo}";
+        }
+
+        bool ok = await citaServicio.ActualizarAsync(citaCancelar.IdCita, citaCancelar);
+        if (ok)
+        {
+            mensaje = $"La cita {citaCancelar.CodigoCita} fue cancelada correctamente.";
+            await CargarDatos();
+        }
+        else
+        {
+            mensaje = "No se pudo cancelar la cita en el servidor.";
+        }
+        CerrarModales();
+    }
+
+    private void AbrirReprogramar(CitaMedicaDto c)
+    {
+        CerrarModales();
+        citaRepro = c;
+    }
+
+    private async Task ActualizarFechaReprogramacion()
+    {
+        horarioSel = null;
+        horariosDisponibles.Clear();
+
+        if (fechaSel.HasValue && citaRepro?.Medico != null && citaRepro.Medico.Id > 0)
+        {
+            cargandoHorarios = true;
+            try
+            {
+                var fStr = fechaSel.Value.ToString("yyyy-MM-dd");
+                horariosDisponibles = await horarioServicio.ListarDisponiblesAsync(citaRepro.Medico.Id, fStr);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Citas_paciente] Error al obtener horarios: {ex.Message}");
+            }
+            finally
+            {
+                cargandoHorarios = false;
+            }
+        }
+    }
+
+    private async Task ConfirmarReprogramacion()
+    {
+        if (citaRepro is null || fechaSel is null || horarioSel is null) return;
+
+        citaRepro.FechaCita = fechaSel.Value.ToString("yyyy-MM-dd");
+        citaRepro.HoraCita = horarioSel.HoraInicio;
+        citaRepro.EstadoCita = "REPROGRAMADA";
+
+        bool ok = await citaServicio.ActualizarAsync(citaRepro.IdCita, citaRepro);
+        if (ok)
+        {
+            var hTxt = horarioSel.Inicio != default ? horarioSel.Inicio.ToString("hh:mm tt", CultureInfo.InvariantCulture) : horarioSel.HoraInicio;
+            mensaje = $"La cita {citaRepro.CodigoCita} fue reprogramada para el {fechaSel.Value:dd/MM/yyyy} a las {hTxt}.";
+            await CargarDatos();
+        }
+        else
+        {
+            mensaje = "No se pudo reprogramar la cita en el servidor.";
+        }
+        CerrarModales();
+    }
+
+    private void AbrirDetalle(CitaMedicaDto cita)
+    {
+        citaDetalle = cita;
+        mostrarDetalle = true;
+    }
+
+    private static (string Clase, string Icono, string Texto) ObtenerEstadoInfo(string e) => e.ToUpperInvariant() switch
+    {
+        "PENDIENTE" => ("bg-warning-subtle text-warning-emphasis", "bi-hourglass-split", "PENDIENTE"),
+        "CONFIRMADA" => ("bg-success-subtle text-success-emphasis", "bi-check-circle-fill", "CONFIRMADA"),
+        "TRIAJE_REALIZADO" => ("bg-primary-subtle text-primary-emphasis", "bi-clipboard2-pulse", "TRIAJE REALIZADO"),
+        "REPROGRAMADA" => ("bg-info-subtle text-info-emphasis", "bi-arrow-repeat", "REPROGRAMADA"),
+        "ATENDIDA" => ("bg-secondary-subtle text-secondary-emphasis", "bi-clipboard-check", "ATENDIDA"),
+        _ => ("bg-danger-subtle text-danger-emphasis", "bi-x-circle", "CANCELADA")
+    };
+
+    private static string FormatearEstadoPago(string? estado)
+    {
+        return (estado ?? "PENDIENTE").ToUpperInvariant() switch
+        {
+            "PAGADO_TOTAL" => "Pagado total",
+            "ADELANTO_PAGADO" => "Adelanto pagado",
+            "EN_VERIFICACION" => "En verificación",
+            "PENDIENTE" => "Pendiente",
+            "RECHAZADO" => "Rechazado",
+            "REEMBOLSADO" => "Reembolsado",
+            _ => (estado ?? "Pendiente").Replace('_', ' ')
+        };
+    }
+
+    private static string Iniciales(string nombre) =>
+        string.Concat(nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpper(p[0])));
+}

@@ -1,0 +1,180 @@
+﻿@page "/admin/medicos-especialistas/nuevo"
+@page "/admin/medicos-especialistas/{Id:int}/editar"
+@attribute [Authorize(Roles = "ADMINISTRADOR")]
+@layout MainLayout
+@inject NavigationManager Navigation
+
+<PageTitle>Formulario Médico Especialista - Vizvall</PageTitle>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white py-3">
+        <h1 class="h5 fw-bold mb-0">@(Id.HasValue ? "Editar Médico Especialista" : "Nuevo Médico Especialista")</h1>
+    </div>
+    <div class="card-body">
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <div class="alert alert-danger" role="alert">
+                @mensajeError
+            </div>
+        }
+
+        @if (!Id.HasValue)
+        {
+            <div class="alert alert-info small d-flex gap-2" role="alert">
+                <i class="bi bi-key-fill"></i>
+                <div>Al guardar se creará su cuenta de acceso con <b>usuario = DNI</b> y <b>contraseña = DNI</b>.
+                     La persona podrá verla y cambiarla desde <b>Mi Cuenta</b>.</div>
+            </div>
+        }
+
+        <EditForm Model="modelo" OnValidSubmit="Guardar">
+            <DataAnnotationsValidator />
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label for="vz-formulariomedico-1" class="form-label fw-semibold">DNI</label>
+                    <InputText id="vz-formulariomedico-1" class="form-control" @bind-Value="modelo.Dni" />
+                    <ValidationMessage For="@(() => modelo.Dni)" class="text-danger small" />
+                </div>
+                <div class="col-md-3">
+                    <label for="vz-formulariomedico-2" class="form-label fw-semibold">CMP</label>
+                    <InputText id="vz-formulariomedico-2" class="form-control" @bind-Value="modelo.Cmp" />
+                    <ValidationMessage For="@(() => modelo.Cmp)" class="text-danger small" />
+                </div>
+                <div class="col-md-3">
+                    <label for="vz-formulariomedico-3" class="form-label fw-semibold">Nombres</label>
+                    <InputText id="vz-formulariomedico-3" class="form-control" @bind-Value="modelo.Nombres" />
+                    <ValidationMessage For="@(() => modelo.Nombres)" class="text-danger small" />
+                </div>
+                <div class="col-md-3">
+                    <label for="vz-formulariomedico-4" class="form-label fw-semibold">Apellidos</label>
+                    <InputText id="vz-formulariomedico-4" class="form-control" @bind-Value="modelo.Apellidos" />
+                    <ValidationMessage For="@(() => modelo.Apellidos)" class="text-danger small" />
+                </div>
+                <div class="col-md-3">
+                    <label for="vz-formulariomedico-5" class="form-label fw-semibold">Especialidad</label>
+                    <InputText id="vz-formulariomedico-5" class="form-control" @bind-Value="modelo.Especialidad" />
+                    <ValidationMessage For="@(() => modelo.Especialidad)" class="text-danger small" />
+                </div>
+                <div class="col-md-4">
+                    <label for="vz-formulariomedico-6" class="form-label fw-semibold">Fecha de Nacimiento</label>
+                    <InputDate id="vz-formulariomedico-6" class="form-control" @bind-Value="modelo.FechaNacimiento" />
+                    <ValidationMessage For="@(() => modelo.FechaNacimiento)" class="text-danger small" />
+                </div>
+                <div class="col-md-4">
+                    <label for="vz-formulariomedico-7" class="form-label fw-semibold">Teléfono</label>
+                    <InputText id="vz-formulariomedico-7" class="form-control" @bind-Value="modelo.Telefono" />
+                    <ValidationMessage For="@(() => modelo.Telefono)" class="text-danger small" />
+                </div>
+                <div class="col-md-4">
+                    <label for="vz-formulariomedico-8" class="form-label fw-semibold">Correo</label>
+                    <InputText id="vz-formulariomedico-8" type="email" class="form-control" @bind-Value="modelo.Correo" />
+                    <ValidationMessage For="@(() => modelo.Correo)" class="text-danger small" />
+                </div>
+                <div class="w-100"></div>
+                <div class="col-md-3 d-flex align-items-center pt-4">
+                    <div class="form-check form-switch">
+                        <InputCheckbox class="form-check-input" @bind-Value="modelo.EsFreelance" id="switchFreelance" />
+                        <label class="form-check-label fw-semibold" for="switchFreelance">Modalidad Freelance</label>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <label for="vz-formulariomedico-9" class="form-label fw-semibold">Sueldo (S/)</label>
+                    <InputNumber id="vz-formulariomedico-9" class="form-control" @bind-Value="modelo.Sueldo" />
+                    <ValidationMessage For="@(() => modelo.Sueldo)" class="text-danger small" />
+                </div>
+                <div class="col-md-3">
+                    <label for="vz-formulariomedico-10" class="form-label fw-semibold">% de Honorario (ej. 0.35 para 35%)</label>
+                    <InputNumber id="vz-formulariomedico-10" class="form-control" @bind-Value="modelo.PorcentajeHonorario" step="0.01" />
+                    <ValidationMessage For="@(() => modelo.PorcentajeHonorario)" class="text-danger small" />
+                </div>
+            </div>
+            <div class="d-flex gap-2 mt-4">
+                <button type="submit" class="btn btn-danger">Guardar</button>
+                <a href="/admin/medicos-especialistas" class="btn btn-outline-secondary">Cancelar</a>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int? Id { get; set; }
+    private MedicoEspecialistaFormModel modelo = new();
+    private MedicoEspecialistaRestService servicio = new();
+    private MedicoEspecialistaDto? dtoExistente;
+    private string? mensajeError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id.HasValue && Id.Value > 0)
+        {
+            dtoExistente = await servicio.ObtenerPorIdAsync(Id.Value);
+            if (dtoExistente != null)
+            {
+                modelo.Dni = dtoExistente.Dni;
+                modelo.Cmp = dtoExistente.Cmp;
+                modelo.Nombres = dtoExistente.Nombres;
+                modelo.Apellidos = dtoExistente.Apellidos;
+                modelo.Especialidad = dtoExistente.Especialidad ?? "";
+                modelo.EsFreelance = dtoExistente.EsFreelance;
+                modelo.Telefono = dtoExistente.Telefono;
+                modelo.Correo = dtoExistente.Correo;
+                modelo.Sueldo = (decimal)dtoExistente.SueldoBase;
+                modelo.PorcentajeHonorario = (decimal)dtoExistente.PorcentajeHonorario;
+                modelo.HonorariosAcumulados = (decimal)dtoExistente.HonorariosAcumuladosMes;
+                if (DateTime.TryParse(dtoExistente.FechaNacimiento, out var fn))
+                {
+                    modelo.FechaNacimiento = fn;
+                }
+            }
+        }
+    }
+
+    private async Task Guardar()
+    {
+        mensajeError = null;
+        var dto = dtoExistente ?? new MedicoEspecialistaDto();
+        double pct = (double)(modelo.PorcentajeHonorario ?? 0);
+        if (pct > 1.0) pct = pct / 100.0; // Validacion.proporcion exige [0.0, 1.0]
+
+        dto.Id = Id ?? 0;
+        dto.Dni = modelo.Dni;
+        dto.Cmp = modelo.Cmp;
+        dto.Nombres = modelo.Nombres;
+        dto.Apellidos = modelo.Apellidos;
+        dto.Especialidad = string.IsNullOrWhiteSpace(modelo.Especialidad) ? (dto.Especialidad ?? "CIRUGIA_CARDIOVASCULAR") : modelo.Especialidad.Trim();
+        dto.EsFreelance = modelo.EsFreelance;
+        dto.Telefono = modelo.Telefono;
+        dto.Correo = modelo.Correo;
+        dto.SueldoBase = (double)(modelo.Sueldo ?? 0);
+        dto.PorcentajeHonorario = pct;
+        dto.HonorariosAcumuladosMes = (double)(modelo.HonorariosAcumulados ?? 0);
+        dto.FechaNacimiento = modelo.FechaNacimiento?.ToString("yyyy-MM-dd") ?? dto.FechaNacimiento ?? "1976-02-14";
+        dto.TipoPersona = "MEDICO_ESPECIALISTA";
+
+        if (string.IsNullOrEmpty(dto.CodigoEmpleado))
+            dto.CodigoEmpleado = "EMP-ME-" + (DateTime.Now.Ticks % 1000).ToString("D3");
+        if (string.IsNullOrEmpty(dto.FechaIngreso))
+            dto.FechaIngreso = DateTime.Now.ToString("yyyy-MM-dd");
+
+        bool ok;
+        if (Id.HasValue && Id.Value > 0)
+        {
+            ok = await servicio.ActualizarAsync(Id.Value, dto);
+        }
+        else
+        {
+            ok = await servicio.InsertarAsync(dto);
+        }
+
+        if (ok)
+        {
+            Navigation.NavigateTo("/admin/medicos-especialistas");
+        }
+        else
+        {
+            mensajeError = !string.IsNullOrWhiteSpace(servicio.UltimoError)
+                ? $"Error del backend: {servicio.UltimoError}"
+                : "No se pudo registrar/actualizar el médico especialista en el backend.";
+        }
+    }
+}

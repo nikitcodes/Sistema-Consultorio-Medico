@@ -1,0 +1,276 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport name="ReporteFinanciero" language="java" pageWidth="595" pageHeight="842" columnWidth="515" leftMargin="40" rightMargin="40" topMargin="36" bottomMargin="36" whenNoDataType="AllSectionsNoDetail">
+
+    <!-- Estilo con rayado cebra sutil (sistema Vizvall) -->
+    <style name="ZebraRow" mode="Transparent">
+        <conditionalStyle mode="Opaque" backcolor="#F8FAFC">
+            <conditionExpression><![CDATA[$V{REPORT_COUNT} % 2 == 0]]></conditionExpression>
+        </conditionalStyle>
+    </style>
+
+    <!-- Parámetros de entrada -->
+    <parameter name="titulo" class="java.lang.String"/>
+    <parameter name="periodo" class="java.lang.String"/>
+    <parameter name="fechaGeneracion" class="java.util.Date"/>
+    <parameter name="totalTransacciones" class="java.lang.Integer"/>
+    <parameter name="ventasTotales" class="java.lang.Double"/>
+    <parameter name="costoOperativoTotal" class="java.lang.Double"/>
+    <parameter name="gananciaNeta" class="java.lang.Double"/>
+    <parameter name="margenPorcentaje" class="java.lang.Double"/>
+    <parameter name="metaDiaria" class="java.lang.Double"/>
+    <parameter name="cumplimientoMeta" class="java.lang.Double"/>
+    <parameter name="desgloseEspecialidad" class="java.lang.String"/>
+    <parameter name="desgloseTipoServicio" class="java.lang.String"/>
+    <parameter name="resumenEjecutivo" class="java.lang.String"/>
+
+    <!-- Campos del datasource (ItemReporteVenta) -->
+    <field name="codigoTransaccion" class="java.lang.String"/>
+    <field name="nombreServicio" class="java.lang.String"/>
+    <field name="especialidad" class="java.lang.String"/>
+    <field name="montoFacturado" class="java.lang.Double"/>
+    <field name="gananciaCentroMedico" class="java.lang.Double"/>
+
+    <!-- Banda de Título: Cabecera editorial limpia + Franja de Estado Financiero + Cinta KPI -->
+    <title height="186">
+        <!-- Acento de identidad Vizvall (Rubí — solo marca) -->
+        <element kind="rectangle" x="0" y="2" width="4" height="36" backcolor="#C81E4B">
+            <pen lineWidth="0.0"/>
+        </element>
+        <element kind="staticText" x="12" y="0" width="310" height="22" forecolor="#0F172A" fontName="DejaVu Sans" fontSize="15.0" bold="true" vTextAlign="Middle">
+            <text><![CDATA[Centro Médico Vizvall]]></text>
+        </element>
+        <element kind="textField" x="12" y="22" width="310" height="16" forecolor="#475569" fontName="DejaVu Sans" fontSize="9.0" vTextAlign="Middle">
+            <expression><![CDATA[$P{titulo}]]></expression>
+        </element>
+
+        <!-- Metadatos editoriales a la derecha -->
+        <element kind="textField" x="330" y="2" width="185" height="16" forecolor="#475569" fontName="DejaVu Sans" fontSize="8.5" hTextAlign="Right" vTextAlign="Middle">
+            <expression><![CDATA["Emitido: " + new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm").format($P{fechaGeneracion})]]></expression>
+        </element>
+        <element kind="staticText" x="330" y="20" width="185" height="16" forecolor="#64748B" fontName="DejaVu Sans" fontSize="8.0" italic="true" hTextAlign="Right" vTextAlign="Middle">
+            <text><![CDATA[(Expresado en Soles — S/)]]></text>
+        </element>
+
+        <!-- Franja principal de Estado Financiero (Navy clínico + línea azul clínica) -->
+        <element kind="rectangle" x="0" y="48" width="515" height="38" backcolor="#0F172A">
+            <pen lineWidth="0.0"/>
+        </element>
+        <element kind="rectangle" x="0" y="86" width="515" height="3" backcolor="#0284C7">
+            <pen lineWidth="0.0"/>
+        </element>
+        <element kind="staticText" x="14" y="54" width="336" height="16" forecolor="#FFFFFF" fontName="DejaVu Sans" fontSize="10.0" bold="true" vTextAlign="Middle">
+            <text><![CDATA[ESTADO FINANCIERO DE VENTAS Y RENTABILIDAD]]></text>
+        </element>
+        <element kind="textField" x="14" y="70" width="336" height="12" forecolor="#94A3B8" fontName="DejaVu Sans" fontSize="7.5" vTextAlign="Middle">
+            <expression><![CDATA["Total de operaciones registradas: " + $P{totalTransacciones}]]></expression>
+        </element>
+        <element kind="staticText" x="355" y="53" width="146" height="12" forecolor="#94A3B8" fontName="DejaVu Sans" fontSize="7.5" hTextAlign="Right" vTextAlign="Middle">
+            <text><![CDATA[PERIODO EVALUADO]]></text>
+        </element>
+        <element kind="textField" x="355" y="66" width="146" height="16" forecolor="#38BDF8" fontName="DejaVu Sans" fontSize="9.0" bold="true" hTextAlign="Right" vTextAlign="Middle">
+            <expression><![CDATA[$P{periodo}]]></expression>
+        </element>
+
+        <!-- Cinta ejecutiva de 4 indicadores (sin tarjetas pesadas, estilo estado contable) -->
+        <element kind="rectangle" x="0" y="96" width="515" height="52" backcolor="#F8FAFC">
+            <pen lineWidth="0.5" lineColor="#E2E8F0"/>
+        </element>
+
+        <!-- Indicador 1: Ventas Totales -->
+        <element kind="staticText" x="12" y="103" width="118" height="13" forecolor="#64748B" fontName="DejaVu Sans" fontSize="7.5" bold="true">
+            <text><![CDATA[VENTAS TOTALES]]></text>
+        </element>
+        <element kind="textField" x="12" y="118" width="118" height="22" forecolor="#0F172A" fontName="DejaVu Sans" fontSize="12.0" bold="true" vTextAlign="Middle">
+            <expression><![CDATA["S/ " + String.format(java.util.Locale.US, "%,.2f", $P{ventasTotales})]]></expression>
+        </element>
+        <element kind="line" x="134" y="104" width="1" height="36" forecolor="#E2E8F0">
+            <pen lineWidth="0.75"/>
+        </element>
+
+        <!-- Indicador 2: Costos / Pagos Médicos -->
+        <element kind="staticText" x="142" y="103" width="122" height="13" forecolor="#64748B" fontName="DejaVu Sans" fontSize="7.5" bold="true">
+            <text><![CDATA[COSTOS / PAGOS MÉD.]]></text>
+        </element>
+        <element kind="textField" x="142" y="118" width="122" height="22" forecolor="#475569" fontName="DejaVu Sans" fontSize="12.0" bold="true" vTextAlign="Middle">
+            <expression><![CDATA["S/ " + String.format(java.util.Locale.US, "%,.2f", $P{costoOperativoTotal})]]></expression>
+        </element>
+        <element kind="line" x="268" y="104" width="1" height="36" forecolor="#E2E8F0">
+            <pen lineWidth="0.75"/>
+        </element>
+
+        <!-- Indicador 3: Ganancia Neta -->
+        <element kind="staticText" x="276" y="103" width="118" height="13" forecolor="#166534" fontName="DejaVu Sans" fontSize="7.5" bold="true">
+            <text><![CDATA[GANANCIA NETA]]></text>
+        </element>
+        <element kind="textField" x="276" y="118" width="118" height="22" forecolor="#15803D" fontName="DejaVu Sans" fontSize="12.0" bold="true" vTextAlign="Middle">
+            <expression><![CDATA["S/ " + String.format(java.util.Locale.US, "%,.2f", $P{gananciaNeta})]]></expression>
+        </element>
+        <element kind="line" x="398" y="104" width="1" height="36" forecolor="#E2E8F0">
+            <pen lineWidth="0.75"/>
+        </element>
+
+        <!-- Indicador 4: Cumplimiento Meta -->
+        <element kind="staticText" x="406" y="103" width="102" height="13" forecolor="#0369A1" fontName="DejaVu Sans" fontSize="7.5" bold="true">
+            <text><![CDATA[CUMPLIMIENTO META]]></text>
+        </element>
+        <element kind="textField" x="406" y="116" width="102" height="16" forecolor="#0284C7" fontName="DejaVu Sans" fontSize="11.0" bold="true" vTextAlign="Middle">
+            <expression><![CDATA[String.format(java.util.Locale.US, "%.1f%%", $P{cumplimientoMeta})]]></expression>
+        </element>
+        <element kind="textField" x="406" y="132" width="102" height="12" forecolor="#64748B" fontName="DejaVu Sans" fontSize="7.0" vTextAlign="Middle">
+            <expression><![CDATA["Meta: S/ " + String.format(java.util.Locale.US, "%,.2f", $P{metaDiaria})]]></expression>
+        </element>
+
+        <!-- Subtítulo de sección de detalle -->
+        <element kind="staticText" x="0" y="162" width="320" height="18" forecolor="#0F172A" fontName="DejaVu Sans" fontSize="10.0" bold="true" vTextAlign="Bottom">
+            <text><![CDATA[Detalle de Ingresos y Rentabilidad por Operación]]></text>
+        </element>
+        <element kind="line" x="0" y="182" width="515" height="1" forecolor="#0284C7">
+            <pen lineWidth="1.0"/>
+        </element>
+    </title>
+
+    <!-- Encabezado de Columnas -->
+    <columnHeader height="24">
+        <element kind="rectangle" x="0" y="0" width="515" height="24" backcolor="#E0F2FE">
+            <pen lineWidth="0.0"/>
+        </element>
+        <element kind="line" x="0" y="23" width="515" height="1" forecolor="#BAE6FD">
+            <pen lineWidth="0.75"/>
+        </element>
+        <element kind="staticText" x="8" y="4" width="74" height="16" forecolor="#0369A1" fontName="DejaVu Sans" fontSize="8.0" bold="true" vTextAlign="Middle">
+            <text><![CDATA[CÓDIGO]]></text>
+        </element>
+        <element kind="staticText" x="84" y="4" width="174" height="16" forecolor="#0369A1" fontName="DejaVu Sans" fontSize="8.0" bold="true" vTextAlign="Middle">
+            <text><![CDATA[SERVICIO]]></text>
+        </element>
+        <element kind="staticText" x="260" y="4" width="105" height="16" forecolor="#0369A1" fontName="DejaVu Sans" fontSize="8.0" bold="true" vTextAlign="Middle">
+            <text><![CDATA[ESPECIALIDAD]]></text>
+        </element>
+        <element kind="staticText" x="367" y="4" width="70" height="16" forecolor="#0369A1" fontName="DejaVu Sans" fontSize="8.0" bold="true" hTextAlign="Right" vTextAlign="Middle">
+            <text><![CDATA[TOTAL (S/)]]></text>
+        </element>
+        <element kind="staticText" x="439" y="4" width="68" height="16" forecolor="#0369A1" fontName="DejaVu Sans" fontSize="8.0" bold="true" hTextAlign="Right" vTextAlign="Middle">
+            <text><![CDATA[MARGEN (S/)]]></text>
+        </element>
+    </columnHeader>
+
+    <!-- Detalle de Transacciones con rayado cebra -->
+    <detail>
+        <band height="20">
+            <element kind="rectangle" style="ZebraRow" x="0" y="0" width="515" height="20" stretchType="ContainerHeight">
+                <pen lineWidth="0.0"/>
+            </element>
+            <element kind="textField" x="8" y="2" width="74" height="16" forecolor="#334155" fontName="DejaVu Sans" fontSize="8.2" vTextAlign="Middle" blankWhenNull="true">
+                <expression><![CDATA[$F{codigoTransaccion}]]></expression>
+            </element>
+            <element kind="textField" x="84" y="2" width="174" height="16" forecolor="#0F172A" fontName="DejaVu Sans" fontSize="8.2" vTextAlign="Middle" textAdjust="StretchHeight" blankWhenNull="true">
+                <expression><![CDATA[$F{nombreServicio}]]></expression>
+            </element>
+            <element kind="textField" x="260" y="2" width="105" height="16" forecolor="#475569" fontName="DejaVu Sans" fontSize="8.2" vTextAlign="Middle" textAdjust="StretchHeight" blankWhenNull="true">
+                <expression><![CDATA[$F{especialidad}]]></expression>
+            </element>
+            <element kind="textField" x="367" y="2" width="70" height="16" forecolor="#0F172A" fontName="DejaVu Sans" fontSize="8.2" hTextAlign="Right" vTextAlign="Middle">
+                <expression><![CDATA[String.format(java.util.Locale.US, "%,.2f", $F{montoFacturado})]]></expression>
+            </element>
+            <element kind="textField" x="439" y="2" width="68" height="16" forecolor="#15803D" fontName="DejaVu Sans" fontSize="8.2" bold="true" hTextAlign="Right" vTextAlign="Middle">
+                <expression><![CDATA[String.format(java.util.Locale.US, "%,.2f", $F{gananciaCentroMedico})]]></expression>
+            </element>
+            <element kind="line" x="0" y="19" width="515" height="1" forecolor="#E2E8F0" positionType="FixRelativeToBottom">
+                <pen lineWidth="0.5"/>
+            </element>
+        </band>
+    </detail>
+
+    <!-- Pie de Página -->
+    <pageFooter height="24">
+        <element kind="line" x="0" y="2" width="515" height="1" forecolor="#CBD5E1">
+            <pen lineWidth="0.5"/>
+        </element>
+        <element kind="staticText" x="0" y="7" width="350" height="14" forecolor="#64748B" fontName="DejaVu Sans" fontSize="7.5">
+            <text><![CDATA[Centro Médico Vizvall · Reporte Financiero Oficial generado por Sistema Clínico Vizvall]]></text>
+        </element>
+        <element kind="textField" x="380" y="7" width="135" height="14" forecolor="#64748B" fontName="DejaVu Sans" fontSize="7.5" hTextAlign="Right">
+            <expression><![CDATA["Página " + $V{PAGE_NUMBER}]]></expression>
+        </element>
+    </pageFooter>
+
+    <!-- Resumen Contable (doble subrayado estilo Balance/P&L) + Desglose 2 columnas -->
+    <summary height="250">
+        <!-- Línea superior de corte contable -->
+        <element kind="line" x="0" y="6" width="515" height="1" forecolor="#0F172A">
+            <pen lineWidth="1.0"/>
+        </element>
+
+        <!-- Fila 1: Ventas Brutas Totales -->
+        <element kind="staticText" x="8" y="12" width="330" height="18" forecolor="#0F172A" fontName="DejaVu Sans" fontSize="9.0" bold="true" vTextAlign="Middle">
+            <text><![CDATA[Total Ventas Brutas Facturadas]]></text>
+        </element>
+        <element kind="textField" x="350" y="12" width="157" height="18" forecolor="#0F172A" fontName="DejaVu Sans" fontSize="9.0" bold="true" hTextAlign="Right" vTextAlign="Middle">
+            <expression><![CDATA["S/ " + String.format(java.util.Locale.US, "%,.2f", $P{ventasTotales})]]></expression>
+        </element>
+
+        <!-- Fila 2: Costos Operativos / Pagos Médicos -->
+        <element kind="staticText" x="8" y="31" width="330" height="16" forecolor="#475569" fontName="DejaVu Sans" fontSize="8.5" vTextAlign="Middle">
+            <text><![CDATA[Menos: Costos Operativos y Honorarios Médicos]]></text>
+        </element>
+        <element kind="textField" x="350" y="31" width="157" height="16" forecolor="#475569" fontName="DejaVu Sans" fontSize="8.5" hTextAlign="Right" vTextAlign="Middle">
+            <expression><![CDATA["(S/ " + String.format(java.util.Locale.US, "%,.2f", $P{costoOperativoTotal}) + ")"]]></expression>
+        </element>
+
+        <!-- Línea intermedia contable -->
+        <element kind="line" x="0" y="51" width="515" height="1" forecolor="#0F172A">
+            <pen lineWidth="0.75"/>
+        </element>
+
+        <!-- Fila 3: Franja Final Ganancia Neta (estilo Clínica El Diamante + paleta Vizvall) -->
+        <element kind="rectangle" x="0" y="54" width="515" height="24" backcolor="#DCFCE7">
+            <pen lineWidth="0.0"/>
+        </element>
+        <element kind="textField" x="8" y="56" width="340" height="20" forecolor="#166534" fontName="DejaVu Sans" fontSize="9.5" bold="true" vTextAlign="Middle">
+            <expression><![CDATA["GANANCIA NETA VIZVALL (Margen: " + String.format(java.util.Locale.US, "%.1f%%", $P{margenPorcentaje}) + ")"]]></expression>
+        </element>
+        <element kind="textField" x="350" y="56" width="157" height="20" forecolor="#15803D" fontName="DejaVu Sans" fontSize="10.0" bold="true" hTextAlign="Right" vTextAlign="Middle">
+            <expression><![CDATA["S/ " + String.format(java.util.Locale.US, "%,.2f", $P{gananciaNeta})]]></expression>
+        </element>
+
+        <!-- Doble subrayado contable final -->
+        <element kind="line" x="0" y="80" width="515" height="1" forecolor="#0F172A">
+            <pen lineWidth="0.75"/>
+        </element>
+        <element kind="line" x="0" y="83" width="515" height="1" forecolor="#0F172A">
+            <pen lineWidth="0.75"/>
+        </element>
+
+        <!-- Desglose en 2 columnas: Ventas por Especialidad | Ganancia por Tipo de Servicio -->
+        <element kind="rectangle" x="0" y="98" width="250" height="20" backcolor="#0284C7">
+            <pen lineWidth="0.0"/>
+        </element>
+        <element kind="staticText" x="8" y="100" width="234" height="16" forecolor="#FFFFFF" fontName="DejaVu Sans" fontSize="8.0" bold="true" vTextAlign="Middle">
+            <text><![CDATA[VENTAS POR ESPECIALIDAD]]></text>
+        </element>
+        <element kind="textField" x="4" y="122" width="242" height="60" forecolor="#334155" fontName="DejaVu Sans" fontSize="8.0" textAdjust="StretchHeight" blankWhenNull="true">
+            <expression><![CDATA[$P{desgloseEspecialidad}]]></expression>
+        </element>
+
+        <element kind="rectangle" x="265" y="98" width="250" height="20" backcolor="#0284C7">
+            <pen lineWidth="0.0"/>
+        </element>
+        <element kind="staticText" x="273" y="100" width="234" height="16" forecolor="#FFFFFF" fontName="DejaVu Sans" fontSize="8.0" bold="true" vTextAlign="Middle">
+            <text><![CDATA[GANANCIA POR TIPO DE SERVICIO]]></text>
+        </element>
+        <element kind="textField" x="269" y="122" width="242" height="60" forecolor="#334155" fontName="DejaVu Sans" fontSize="8.0" textAdjust="StretchHeight" blankWhenNull="true">
+            <expression><![CDATA[$P{desgloseTipoServicio}]]></expression>
+        </element>
+
+        <!-- Observación / Nota de Gerencia al pie -->
+        <element kind="rectangle" x="0" y="192" width="515" height="50" backcolor="#F8FAFC" positionType="Float">
+            <pen lineWidth="0.5" lineColor="#E2E8F0"/>
+        </element>
+        <element kind="staticText" x="10" y="197" width="495" height="13" forecolor="#0369A1" fontName="DejaVu Sans" fontSize="7.5" bold="true" positionType="Float">
+            <text><![CDATA[RESUMEN EJECUTIVO DE GERENCIA]]></text>
+        </element>
+        <element kind="textField" x="10" y="211" width="495" height="28" forecolor="#475569" fontName="DejaVu Sans" fontSize="7.8" textAdjust="StretchHeight" blankWhenNull="true" positionType="Float">
+            <expression><![CDATA[$P{resumenEjecutivo}]]></expression>
+        </element>
+    </summary>
+</jasperReport>

@@ -1,0 +1,99 @@
+﻿@page "/admin/catalogos/medicamentos/nuevo"
+@page "/admin/catalogos/medicamentos/{Id:int}/editar"
+@attribute [Authorize(Roles = "ADMINISTRADOR")]
+@layout MainLayout
+@inject NavigationManager Navigation
+
+<PageTitle>Formulario Medicamento - Vizvall</PageTitle>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white py-3">
+        <h1 class="h5 fw-bold mb-0">@(Id.HasValue ? "Editar Medicamento" : "Nuevo Medicamento")</h1>
+    </div>
+    <div class="card-body">
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <div class="alert alert-danger" role="alert">
+                @mensajeError
+            </div>
+        }
+
+        <EditForm Model="modelo" OnValidSubmit="Guardar">
+            <DataAnnotationsValidator />
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label for="vz-formulariomedica-1" class="form-label fw-semibold">Nombre</label>
+                    <InputText id="vz-formulariomedica-1" class="form-control" @bind-Value="modelo.Nombre" />
+                    <ValidationMessage For="@(() => modelo.Nombre)" class="text-danger small" />
+                </div>
+                <div class="col-md-4">
+                    <label for="vz-formulariomedica-2" class="form-label fw-semibold">Presentación</label>
+                    <InputText id="vz-formulariomedica-2" class="form-control" @bind-Value="modelo.Presentacion" />
+                    <ValidationMessage For="@(() => modelo.Presentacion)" class="text-danger small" />
+                </div>
+                <div class="col-md-4">
+                    <label for="vz-formulariomedica-3" class="form-label fw-semibold">Concentración</label>
+                    <InputText id="vz-formulariomedica-3" class="form-control" @bind-Value="modelo.Concentracion" />
+                    <ValidationMessage For="@(() => modelo.Concentracion)" class="text-danger small" />
+                </div>
+            </div>
+            <div class="d-flex gap-2 mt-4">
+                <button type="submit" class="btn btn-danger">Guardar</button>
+                <a href="/admin/catalogos/medicamentos" class="btn btn-outline-secondary">Cancelar</a>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int? Id { get; set; }
+    private MedicamentoFormModel modelo = new();
+    private MedicamentoRestService servicio = new();
+    private MedicamentoDto? dtoExistente;
+    private string? mensajeError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id.HasValue && Id.Value > 0)
+        {
+            dtoExistente = await servicio.ObtenerPorIdAsync(Id.Value);
+            if (dtoExistente != null)
+            {
+                modelo.Nombre = dtoExistente.NombreMedicamento;
+                modelo.Presentacion = dtoExistente.Presentacion;
+                modelo.Concentracion = dtoExistente.Concentracion;
+            }
+        }
+    }
+
+    private async Task Guardar()
+    {
+        mensajeError = null;
+        var dto = dtoExistente ?? new MedicamentoDto();
+        dto.IdMedicamento = Id ?? 0;
+        dto.NombreMedicamento = modelo.Nombre;
+        dto.Presentacion = modelo.Presentacion;
+        dto.Concentracion = modelo.Concentracion;
+
+        bool ok;
+        if (Id.HasValue && Id.Value > 0)
+        {
+            ok = await servicio.ActualizarAsync(Id.Value, dto);
+        }
+        else
+        {
+            ok = await servicio.InsertarAsync(dto);
+        }
+
+        if (ok)
+        {
+            Navigation.NavigateTo("/admin/catalogos/medicamentos");
+        }
+        else
+        {
+            mensajeError = !string.IsNullOrWhiteSpace(servicio.UltimoError)
+                ? $"Error del backend: {servicio.UltimoError}"
+                : "No se pudo registrar/actualizar el medicamento en el backend.";
+        }
+    }
+}

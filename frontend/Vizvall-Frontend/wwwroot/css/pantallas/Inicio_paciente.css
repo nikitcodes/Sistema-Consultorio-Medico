@@ -1,0 +1,42 @@
+/* Inicio_paciente — Tokenized for Light & Dark modes */
+.catalogo-interactivo {
+    cursor: pointer;
+    color: var(--vz-text);
+    background-color: var(--vz-surface);
+    border: 1px solid var(--vz-border);
+    transition: background-color var(--vz-duration-fast) var(--vz-ease),
+                border-color var(--vz-duration-fast) var(--vz-ease);
+}
+
+.catalogo-interactivo:hover,
+.catalogo-interactivo:focus-visible,
+.catalogo-interactivo.catalogo-activo {
+    background-color: var(--vz-primary-soft);
+    border-color: var(--vz-primary-border);
+}
+
+.catalogo-interactivo:active {
+    background-color: var(--vz-surface-hover);
+}
+
+.catalogo-fondo {
+    position: fixed;
+    inset: 0;
+    z-index: var(--vz-z-modal-backdrop);
+    background-color: var(--vz-backdrop);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--vz-space-4);
+}
+
+.catalogo-ventana {
+    width: 100%;
+    max-width: 460px;
+    max-height: 85vh;
+    overflow-y: auto;
+    background-color: var(--vz-surface);
+    color: var(--vz-text);
+    border: 1px solid var(--vz-border);
+    box-shadow: var(--vz-shadow-lg);
+}

@@ -1,0 +1,122 @@
+@page "/admin/administrativos/nuevo"
+@attribute [Authorize(Roles = "ADMINISTRADOR")]
+@layout MainLayout
+@inject NavigationManager Navigation
+
+<PageTitle>Nuevo Personal Administrativo - Vizvall</PageTitle>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white py-3">
+        <h1 class="h5 fw-bold mb-0">Nuevo Personal Administrativo</h1>
+    </div>
+    <div class="card-body">
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <div class="alert alert-danger" role="alert">@mensajeError</div>
+        }
+
+        <div class="alert alert-info small d-flex gap-2" role="alert">
+            <i class="bi bi-key-fill"></i>
+            <div>Al guardar se creará su cuenta de acceso con <b>usuario = DNI</b> y <b>contraseña = DNI</b>.
+                 La persona podrá verla y cambiarla desde <b>Mi Cuenta</b>.</div>
+        </div>
+
+        <EditForm Model="modelo" OnValidSubmit="Guardar">
+            <DataAnnotationsValidator />
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label for="vz-formularioadmini-1" class="form-label fw-semibold">DNI</label>
+                    <InputText id="vz-formularioadmini-1" class="form-control" @bind-Value="modelo.Dni" placeholder="8 dígitos" />
+                    <ValidationMessage For="@(() => modelo.Dni)" class="text-danger small" />
+                </div>
+                <div class="col-md-4">
+                    <label for="vz-formularioadmini-2" class="form-label fw-semibold">Nombres</label>
+                    <InputText id="vz-formularioadmini-2" class="form-control" @bind-Value="modelo.Nombres" />
+                    <ValidationMessage For="@(() => modelo.Nombres)" class="text-danger small" />
+                </div>
+                <div class="col-md-4">
+                    <label for="vz-formularioadmini-3" class="form-label fw-semibold">Apellidos</label>
+                    <InputText id="vz-formularioadmini-3" class="form-control" @bind-Value="modelo.Apellidos" />
+                    <ValidationMessage For="@(() => modelo.Apellidos)" class="text-danger small" />
+                </div>
+                <div class="col-md-3">
+                    <label for="vz-formularioadmini-4" class="form-label fw-semibold">Fecha de nacimiento</label>
+                    <InputDate id="vz-formularioadmini-4" class="form-control" @bind-Value="modelo.FechaNacimiento" />
+                    <ValidationMessage For="@(() => modelo.FechaNacimiento)" class="text-danger small" />
+                </div>
+                <div class="col-md-3">
+                    <label for="vz-formularioadmini-5" class="form-label fw-semibold">Teléfono</label>
+                    <InputText id="vz-formularioadmini-5" class="form-control" @bind-Value="modelo.Telefono" placeholder="9 dígitos" />
+                    <ValidationMessage For="@(() => modelo.Telefono)" class="text-danger small" />
+                </div>
+                <div class="col-md-3">
+                    <label for="vz-formularioadmini-6" class="form-label fw-semibold">Correo</label>
+                    <InputText id="vz-formularioadmini-6" class="form-control" @bind-Value="modelo.Correo" />
+                    <ValidationMessage For="@(() => modelo.Correo)" class="text-danger small" />
+                </div>
+                <div class="col-md-3">
+                    <label for="vz-formularioadmini-7" class="form-label fw-semibold">Cargo</label>
+                    <InputSelect id="vz-formularioadmini-7" class="form-select" @bind-Value="modelo.Cargo">
+                        <option value="">-- Seleccione --</option>
+                        <option value="GERENTE_GENERAL">Gerente general</option>
+                        <option value="DIRECTOR_MEDICO">Director médico</option>
+                        <option value="ADMINISTRADOR">Administrador</option>
+                        <option value="SECRETARIA">Secretaria</option>
+                        <option value="ENFERMERA_JEFE">Enfermera jefe</option>
+                    </InputSelect>
+                    <ValidationMessage For="@(() => modelo.Cargo)" class="text-danger small" />
+                </div>
+                <div class="col-md-3">
+                    <label for="vz-formularioadmini-8" class="form-label fw-semibold">Bonificación de gestión (S/)</label>
+                    <InputNumber id="vz-formularioadmini-8" class="form-control" @bind-Value="modelo.BonificacionGestion" />
+                    <ValidationMessage For="@(() => modelo.BonificacionGestion)" class="text-danger small" />
+                </div>
+            </div>
+            <div class="d-flex gap-2 mt-4">
+                <button type="submit" class="btn btn-danger" disabled="@guardando">Guardar</button>
+                <a href="/admin/cuentas" class="btn btn-outline-secondary">Cancelar</a>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    private AdministrativoFormModel modelo = new();
+    private readonly PersonalAdministrativoRestService servicio = new();
+    private string? mensajeError;
+    private bool guardando;
+
+    private async Task Guardar()
+    {
+        mensajeError = null;
+        guardando = true;
+        var dto = new PersonalAdministrativoDto
+        {
+            Dni = modelo.Dni.Trim(),
+            Nombres = modelo.Nombres.Trim(),
+            Apellidos = modelo.Apellidos.Trim(),
+            Telefono = modelo.Telefono.Trim(),
+            Correo = modelo.Correo.Trim(),
+            FechaNacimiento = modelo.FechaNacimiento?.ToString("yyyy-MM-dd"),
+            TipoPersona = "PERSONAL_ADMINISTRATIVO",
+            Cargo = modelo.Cargo,
+            BonificacionGestion = modelo.BonificacionGestion,
+            CodigoEmpleado = "EMP-AD-" + (DateTime.Now.Ticks % 100000).ToString("D5"),
+            SueldoBase = 3000.0,
+            FechaIngreso = DateTime.Now.ToString("yyyy-MM-dd")
+        };
+
+        bool ok = await servicio.InsertarAsync(dto);
+        guardando = false;
+        if (ok)
+        {
+            Navigation.NavigateTo("/admin/cuentas");
+        }
+        else
+        {
+            mensajeError = !string.IsNullOrWhiteSpace(servicio.UltimoError)
+                ? $"Error del backend: {servicio.UltimoError}"
+                : "No se pudo registrar al personal administrativo.";
+        }
+    }
+}

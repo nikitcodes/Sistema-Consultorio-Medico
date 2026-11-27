@@ -1,0 +1,110 @@
+@page "/"
+@page "/login"
+@layout AuthLayout
+@inject IWebHostEnvironment Env
+
+<PageTitle>Iniciar Sesión - Vizvall</PageTitle>
+
+<div class="card auth-card">
+    <div class="card-body p-4 p-md-5">
+        <div class="text-center mb-4">
+            <h1 class="h4 fw-bold mb-1">Ingreso al Sistema</h1>
+            <p class="text-muted small mb-0">Ingrese su DNI para acceder a su portal clínico</p>
+        </div>
+
+        @if (!string.IsNullOrEmpty(Error))
+        {
+            <div class="alert alert-danger d-flex align-items-center gap-2 small" role="alert">
+                <i class="bi bi-exclamation-triangle-fill flex-shrink-0" aria-hidden="true"></i>
+                <div>@Error</div>
+            </div>
+        }
+        @if (Registrado == "1")
+        {
+            <div class="alert alert-success d-flex align-items-center gap-2 small" role="alert">
+                <i class="bi bi-check-circle-fill flex-shrink-0" aria-hidden="true"></i>
+                <div>Registro exitoso. Ingrese con su DNI como usuario y como contraseña.</div>
+            </div>
+        }
+
+        <form method="post" action="/auth/login">
+            <div class="mb-3">
+                <label class="form-label" for="loginDni">Documento Nacional de Identidad (DNI)</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-person-vcard" aria-hidden="true"></i></span>
+                    <input id="loginDni" type="text" name="usuario" class="form-control vz-tabular" @bind="usuario" @bind:event="oninput"
+                           placeholder="Ingrese su DNI (ej. 40112233)" autocomplete="username" required />
+                </div>
+                <div class="form-text">
+                    El sistema detectará automáticamente si usted es Paciente, Médico, Enfermera o Administrador.
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label" for="loginPassword">Contraseña</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-lock" aria-hidden="true"></i></span>
+                    <input id="loginPassword" type="password" name="contrasena" class="form-control" @bind="contrasena" @bind:event="oninput"
+                           placeholder="••••••••" autocomplete="current-password" required />
+                </div>
+                @if (Env.IsDevelopment())
+                {
+                    <div class="form-text">Si es su primer ingreso, su contraseña es su DNI.</div>
+                }
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 py-2">
+                <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
+                <span>Ingresar al Sistema</span>
+            </button>
+        </form>
+
+        @if (Env.IsDevelopment())
+        {
+            <div class="auth-demo-box text-center">
+                <span class="text-muted small d-block mb-1 fw-semibold">DNI de demostración (clic para autocompletar):</span>
+                <span class="form-text d-block mb-3">Toda cuenta nueva usa usuario = DNI y contraseña = DNI.</span>
+                <div class="d-flex flex-wrap gap-2 justify-content-center">
+                    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="RellenarDniPaciente">
+                        <i class="bi bi-person-heart" aria-hidden="true"></i> Paciente (40112233)
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="RellenarDniMedico">
+                        <i class="bi bi-hospital" aria-hidden="true"></i> Médico (42010101)
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="RellenarDniEnfermera">
+                        <i class="bi bi-clipboard2-pulse" aria-hidden="true"></i> Enfermera (45010101)
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="RellenarDniAdmin">
+                        <i class="bi bi-shield-shaded" aria-hidden="true"></i> Admin (44010101)
+                    </button>
+                </div>
+            </div>
+        }
+
+        <div class="text-center mt-4 pt-3 border-top">
+            <span class="text-muted small">¿Paciente nuevo?</span>
+            <a href="/registro" class="text-primary fw-semibold text-decoration-none ms-1">
+                Regístrese aquí <i class="bi bi-arrow-right-short" aria-hidden="true"></i>
+            </a>
+        </div>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery] public string? Registrado { get; set; }
+
+    private string usuario = "";
+    private string contrasena = "";
+
+    private void RellenarDni(string dni)
+    {
+        usuario = dni;
+        contrasena = dni;   // contraseña inicial = DNI
+    }
+
+    private void RellenarDniPaciente() => RellenarDni("40112233");
+    private void RellenarDniMedico() => RellenarDni("42010101");
+    private void RellenarDniEnfermera() => RellenarDni("45010101");
+    private void RellenarDniAdmin() => RellenarDni("44010101");
+}

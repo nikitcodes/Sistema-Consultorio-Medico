@@ -1,0 +1,48 @@
+/* ReservarCita_paciente — Tokenized for Light & Dark modes */
+.calendario-interactivo {
+    width: 220px;
+    max-width: 100%;
+}
+
+.calendario-interactivo::-webkit-calendar-picker-indicator:hover {
+    background-color: var(--vz-primary-soft);
+    border-radius: var(--vz-radius-sm);
+}
+
+.btn.seleccion-azul,
+.btn.seleccion-azul:hover,
+.btn.seleccion-azul:focus,
+.btn.seleccion-azul:active {
+    background-color: var(--vz-primary);
+    border-color: var(--vz-primary);
+    color: var(--vz-text-inverse);
+}
+
+.desplegable > summary {
+    list-style: none;
+    cursor: pointer;
+    color: var(--vz-text);
+}
+
+.desplegable > summary::-webkit-details-marker {
+    display: none;
+}
+
+.desplegable[open] > summary > i {
+    transform: rotate(180deg);
+}
+
+.desplegable > summary > i {
+    transition: transform var(--vz-duration-fast) var(--vz-ease);
+}
+
+.horario-compacto {
+    min-height: 44px;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 575.98px) {
+    .calendario-interactivo {
+        width: 100%;
+    }
+}

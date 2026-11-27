@@ -1,0 +1,123 @@
+﻿@page "/admin/servicios/laboratorio/nuevo"
+@page "/admin/servicios/laboratorio/{Id:int}/editar"
+@attribute [Authorize(Roles = "ADMINISTRADOR")]
+@layout MainLayout
+@inject NavigationManager Navigation
+
+<PageTitle>Formulario Examen de Laboratorio - Vizvall</PageTitle>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white py-3">
+        <h1 class="h5 fw-bold mb-0">@(Id.HasValue ? "Editar Examen de Laboratorio" : "Nuevo Examen de Laboratorio")</h1>
+    </div>
+    <div class="card-body">
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <div class="alert alert-danger" role="alert">
+                @mensajeError
+            </div>
+        }
+
+        <EditForm Model="modelo" OnValidSubmit="Guardar">
+            <DataAnnotationsValidator />
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label for="vz-formularioexamen-1" class="form-label fw-semibold">Nombre del Examen</label>
+                    <InputText id="vz-formularioexamen-1" class="form-control" @bind-Value="modelo.Nombre" />
+                    <ValidationMessage For="@(() => modelo.Nombre)" class="text-danger small" />
+                </div>
+                <div class="col-md-4">
+                    <label for="vz-formularioexamen-2" class="form-label fw-semibold">Tarifa (S/)</label>
+                    <InputNumber id="vz-formularioexamen-2" class="form-control" @bind-Value="modelo.Tarifa" />
+                    <ValidationMessage For="@(() => modelo.Tarifa)" class="text-danger small" />
+                </div>
+                <div class="col-md-4">
+                    <label for="vz-formularioexamen-3" class="form-label fw-semibold">Laboratorio en Convenio</label>
+                    <InputText id="vz-formularioexamen-3" class="form-control" @bind-Value="modelo.LaboratorioConvenio" />
+                    <ValidationMessage For="@(() => modelo.LaboratorioConvenio)" class="text-danger small" />
+                </div>
+                <div class="col-12">
+                    <label for="vz-formularioexamen-4" class="form-label fw-semibold">Indicaciones de Preparación</label>
+                    <InputTextArea id="vz-formularioexamen-4" class="form-control" rows="2" @bind-Value="modelo.IndicacionesPreparacion" />
+                    <ValidationMessage For="@(() => modelo.IndicacionesPreparacion)" class="text-danger small" />
+                </div>
+            </div>
+            <div class="d-flex gap-2 mt-4">
+                <button type="submit" class="btn btn-danger">Guardar</button>
+                <a href="/admin/servicios/laboratorio" class="btn btn-outline-secondary">Cancelar</a>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int? Id { get; set; }
+    private ExamenLaboratorioServicioFormModel modelo = new();
+    private ExamenLaboratorioRestService servicio = new();
+    private ExamenLaboratorioDto? dtoExistente;
+    private string? codigoExistente;
+    private string? mensajeError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id.HasValue && Id.Value > 0)
+        {
+            dtoExistente = await servicio.ObtenerPorIdAsync(Id.Value);
+            if (dtoExistente != null)
+            {
+                codigoExistente = dtoExistente.Codigo;
+                modelo.Nombre = dtoExistente.Nombre;
+                modelo.Tarifa = (decimal)dtoExistente.PrecioBase;
+                modelo.IndicacionesPreparacion = dtoExistente.IndicacionesPreparacion;
+                modelo.LaboratorioConvenio = dtoExistente.LaboratorioConvenio?.RazonSocial ?? "";
+            }
+        }
+    }
+
+    private async Task Guardar()
+    {
+        mensajeError = null;
+        var dto = dtoExistente ?? new ExamenLaboratorioDto();
+        dto.IdServicio = Id ?? 0;
+        dto.Codigo = string.IsNullOrWhiteSpace(dto.Codigo) ? (codigoExistente ?? ("LAB-" + (DateTime.Now.Ticks % 10000).ToString("D4"))) : dto.Codigo;
+        dto.Nombre = modelo.Nombre;
+        dto.PrecioBase = (double)(modelo.Tarifa ?? 0);
+        dto.TipoServicio = "EXAMEN_LABORATORIO";
+        dto.IndicacionesPreparacion = modelo.IndicacionesPreparacion;
+
+        if (dto.LaboratorioConvenio == null || dto.LaboratorioConvenio.Id == 0)
+        {
+            dto.LaboratorioConvenio = new LaboratorioExternoDto
+            {
+                Id = 1,
+                Ruc = "20100112233",
+                RazonSocial = string.IsNullOrWhiteSpace(modelo.LaboratorioConvenio) ? "Laboratorios Clínicos Roe S.A." : modelo.LaboratorioConvenio
+            };
+        }
+        else if (!string.IsNullOrWhiteSpace(modelo.LaboratorioConvenio))
+        {
+            dto.LaboratorioConvenio.RazonSocial = modelo.LaboratorioConvenio;
+        }
+
+        bool ok;
+        if (Id.HasValue && Id.Value > 0)
+        {
+            ok = await servicio.ActualizarAsync(Id.Value, dto);
+        }
+        else
+        {
+            ok = await servicio.InsertarAsync(dto);
+        }
+
+        if (ok)
+        {
+            Navigation.NavigateTo("/admin/servicios/laboratorio");
+        }
+        else
+        {
+            mensajeError = !string.IsNullOrWhiteSpace(servicio.UltimoError)
+                ? $"Error del backend: {servicio.UltimoError}"
+                : "No se pudo registrar/actualizar el examen en el backend.";
+        }
+    }
+}

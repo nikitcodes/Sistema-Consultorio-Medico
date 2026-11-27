@@ -1,0 +1,147 @@
+@page "/medico/citas-medicas"
+@attribute [Authorize(Roles = "MEDICO")]
+@layout MainLayout
+@inject UserSessionService UserSession
+
+<PageTitle>Citas Médicas - Vizvall</PageTitle>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h1 class="h5 fw-bold mb-0">Listado de Citas Médicas</h1>
+        <button class="btn btn-outline-danger btn-sm" @onclick="CargarCitas">
+            <i class="bi bi-arrow-clockwise me-1"></i>Actualizar
+        </button>
+    </div>
+    <div class="card-body">
+        <div class="input-group mb-3">
+            <input type="text" class="form-control" placeholder="Buscar citas por paciente, código o fecha..." @bind="filtroBusqueda" @bind:event="oninput" />
+            <button class="btn btn-outline-secondary" type="button" @onclick="StateHasChanged">Buscar</button>
+            <button class="btn btn-outline-dark" type="button" @onclick="() => filtroBusqueda = string.Empty">Limpiar</button>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Código</th>
+                        <th>Fecha y Hora</th>
+                        <th>Paciente</th>
+                        <th>Servicio</th>
+                        <th>Estado</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (citas == null)
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-3">
+                                <div class="spinner-border spinner-border-sm text-danger me-2" role="status"></div>
+                                Cargando citas...
+                            </td>
+                        </tr>
+                    }
+                    else if (!CitasFiltradas.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-3">No hay citas para mostrar</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var cita in CitasFiltradas)
+                        {
+                            <tr>
+                                <td><span class="badge bg-light text-dark border">@(string.IsNullOrWhiteSpace(cita.CodigoCita) ? $"CIT-{cita.IdCita:D4}" : cita.CodigoCita)</span></td>
+                                <td>@cita.FechaCita @cita.HoraCita</td>
+                                <td class="fw-semibold">@(cita.Paciente?.NombreCompleto ?? "No especificado")</td>
+                                <td>@(cita.ServicioMedico?.Nombre ?? "Consulta Médica")</td>
+                                <td>
+                                    <span class="badge @ObtenerBadgeEstado(cita.EstadoCita)">
+                                        @(cita.EstadoCita ?? "PENDIENTE")
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    @if (cita.EstadoCita == "ATENDIDA")
+                                    {
+                                        <a href="/medico/atenciones/nueva/@cita.IdCita" class="btn btn-warning btn-sm" title="Editar atención médica ya registrada">
+                                            <i class="bi bi-pencil-square me-1"></i>Editar
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <a href="/medico/atenciones/nueva/@cita.IdCita" class="btn btn-danger btn-sm" title="Registrar atención médica">
+                                            <i class="bi bi-stethoscope me-1"></i>Atender
+                                        </a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@code {
+    private CitaMedicaRestService servicio = new();
+    private List<CitaMedicaDto>? citas;
+    private string filtroBusqueda = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarCitas();
+    }
+
+    private async Task CargarCitas()
+    {
+        if (UserSession.PersonaId is not int medicoId || medicoId <= 0)
+        {
+            citas = new List<CitaMedicaDto>();
+            return;
+        }
+
+        try
+        {
+            var todas = await servicio.ListarAsync();
+            citas = todas?.Where(c => c.Medico?.Id == medicoId).ToList()
+                ?? new List<CitaMedicaDto>();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al obtener las citas: {ex.Message}");
+            citas = new List<CitaMedicaDto>();
+        }
+    }
+
+    private IEnumerable<CitaMedicaDto> CitasFiltradas
+    {
+        get
+        {
+            if (citas == null) return Enumerable.Empty<CitaMedicaDto>();
+            if (string.IsNullOrWhiteSpace(filtroBusqueda)) return citas;
+
+            var keyword = filtroBusqueda.Trim().ToLowerInvariant();
+            return citas.Where(c =>
+                (c.CodigoCita != null && c.CodigoCita.ToLowerInvariant().Contains(keyword)) ||
+                (c.Paciente != null && c.Paciente.NombreCompleto.ToLowerInvariant().Contains(keyword)) ||
+                (c.FechaCita != null && c.FechaCita.Contains(keyword)) ||
+                (c.ServicioMedico != null && c.ServicioMedico.Nombre.ToLowerInvariant().Contains(keyword)) ||
+                (c.EstadoCita != null && c.EstadoCita.ToLowerInvariant().Contains(keyword))
+            );
+        }
+    }
+
+    private string ObtenerBadgeEstado(string? estado)
+    {
+        return estado switch
+        {
+            "CONFIRMADA" => "bg-primary",
+            "TRIAJE_REALIZADO" => "bg-info text-dark",
+            "ATENDIDA" => "bg-success",
+            "CANCELADA" => "bg-danger",
+            "REPROGRAMADA" => "bg-warning text-dark",
+            _ => "bg-secondary"
+        };
+    }
+}

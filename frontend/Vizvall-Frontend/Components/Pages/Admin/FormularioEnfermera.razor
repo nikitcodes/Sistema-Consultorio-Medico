@@ -1,0 +1,146 @@
+﻿@page "/admin/enfermeras/nuevo"
+@page "/admin/enfermeras/{Id:int}/editar"
+@attribute [Authorize(Roles = "ADMINISTRADOR")]
+@layout MainLayout
+@inject NavigationManager Navigation
+
+<PageTitle>Formulario de Enfermera - Vizvall</PageTitle>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white py-3">
+        <h1 class="h5 fw-bold mb-0">@(Id.HasValue ? "Editar Enfermera" : "Nueva Enfermera")</h1>
+    </div>
+    <div class="card-body">
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <div class="alert alert-danger" role="alert">
+                @mensajeError
+            </div>
+        }
+
+        @if (!Id.HasValue)
+        {
+            <div class="alert alert-info small d-flex gap-2" role="alert">
+                <i class="bi bi-key-fill"></i>
+                <div>Al guardar se creará su cuenta de acceso con <b>usuario = DNI</b> y <b>contraseña = DNI</b>.
+                     La persona podrá verla y cambiarla desde <b>Mi Cuenta</b>.</div>
+            </div>
+        }
+
+        <EditForm Model="modelo" OnValidSubmit="Guardar">
+            <DataAnnotationsValidator />
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label for="vz-formularioenferm-1" class="form-label fw-semibold">DNI</label>
+                    <InputText id="vz-formularioenferm-1" class="form-control" @bind-Value="modelo.Dni" />
+                    <ValidationMessage For="@(() => modelo.Dni)" class="text-danger small" />
+                </div>
+                <div class="col-md-4">
+                    <label for="vz-formularioenferm-2" class="form-label fw-semibold">Nombres</label>
+                    <InputText id="vz-formularioenferm-2" class="form-control" @bind-Value="modelo.Nombres" />
+                    <ValidationMessage For="@(() => modelo.Nombres)" class="text-danger small" />
+                </div>
+                <div class="col-md-4">
+                    <label for="vz-formularioenferm-3" class="form-label fw-semibold">Apellidos</label>
+                    <InputText id="vz-formularioenferm-3" class="form-control" @bind-Value="modelo.Apellidos" />
+                    <ValidationMessage For="@(() => modelo.Apellidos)" class="text-danger small" />
+                </div>
+                <div class="col-md-3">
+                    <label for="vz-formularioenferm-4" class="form-label fw-semibold">Teléfono</label>
+                    <InputText id="vz-formularioenferm-4" class="form-control" @bind-Value="modelo.Telefono" />
+                    <ValidationMessage For="@(() => modelo.Telefono)" class="text-danger small" />
+                </div>
+                <div class="col-md-3">
+                    <label for="vz-formularioenferm-5" class="form-label fw-semibold">Correo</label>
+                    <InputText id="vz-formularioenferm-5" class="form-control" @bind-Value="modelo.Correo" />
+                    <ValidationMessage For="@(() => modelo.Correo)" class="text-danger small" />
+                </div>
+                <div class="col-md-3">
+                    <label for="vz-formularioenferm-6" class="form-label fw-semibold">Colegiatura CEP</label>
+                    <InputText id="vz-formularioenferm-6" class="form-control" @bind-Value="modelo.ColegiaturaCep" />
+                    <ValidationMessage For="@(() => modelo.ColegiaturaCep)" class="text-danger small" />
+                </div>
+                <div class="col-md-3">
+                    <label for="vz-formularioenferm-7" class="form-label fw-semibold">Turno Asignado</label>
+                    <InputText id="vz-formularioenferm-7" class="form-control" @bind-Value="modelo.TurnoAsignado" />
+                    <ValidationMessage For="@(() => modelo.TurnoAsignado)" class="text-danger small" />
+                </div>
+            </div>
+            <div class="d-flex gap-2 mt-4">
+                <button type="submit" class="btn btn-danger">Guardar</button>
+                <a href="/admin/enfermeras" class="btn btn-outline-secondary">Cancelar</a>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int? Id { get; set; }
+    private EnfermeraFormModel modelo = new();
+    private PersonalEnfermeriaRestService servicio = new();
+    private PersonalEnfermeriaDto? dtoExistente;
+    private string? mensajeError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id.HasValue && Id.Value > 0)
+        {
+            dtoExistente = await servicio.ObtenerPorIdAsync(Id.Value);
+            if (dtoExistente != null)
+            {
+                modelo.Dni = dtoExistente.Dni;
+                modelo.Nombres = dtoExistente.Nombres;
+                modelo.Apellidos = dtoExistente.Apellidos;
+                modelo.Telefono = dtoExistente.Telefono;
+                modelo.Correo = dtoExistente.Correo;
+                modelo.ColegiaturaCep = dtoExistente.ColegiaturaCep;
+                modelo.TurnoAsignado = dtoExistente.TurnoAsignado;
+            }
+        }
+    }
+
+    private async Task Guardar()
+    {
+        mensajeError = null;
+        var dto = dtoExistente ?? new PersonalEnfermeriaDto();
+        dto.Id = Id ?? 0;
+        dto.Dni = modelo.Dni;
+        dto.Nombres = modelo.Nombres;
+        dto.Apellidos = modelo.Apellidos;
+        dto.Telefono = modelo.Telefono;
+        dto.Correo = modelo.Correo;
+        dto.ColegiaturaCep = modelo.ColegiaturaCep;
+        dto.TurnoAsignado = modelo.TurnoAsignado;
+        dto.TipoPersona = "PERSONAL_ENFERMERIA";
+
+        if (string.IsNullOrEmpty(dto.CodigoEmpleado))
+            dto.CodigoEmpleado = "EMP-EN-" + (DateTime.Now.Ticks % 1000).ToString("D3");
+        if (dto.SueldoBase <= 0)
+            dto.SueldoBase = 2800.0;
+        if (string.IsNullOrEmpty(dto.FechaIngreso))
+            dto.FechaIngreso = DateTime.Now.ToString("yyyy-MM-dd");
+        if (string.IsNullOrEmpty(dto.FechaNacimiento))
+            dto.FechaNacimiento = "1990-01-01";
+
+        bool ok;
+        if (Id.HasValue && Id.Value > 0)
+        {
+            ok = await servicio.ActualizarAsync(Id.Value, dto);
+        }
+        else
+        {
+            ok = await servicio.InsertarAsync(dto);
+        }
+
+        if (ok)
+        {
+            Navigation.NavigateTo("/admin/enfermeras");
+        }
+        else
+        {
+            mensajeError = !string.IsNullOrWhiteSpace(servicio.UltimoError)
+                ? $"Error del backend: {servicio.UltimoError}"
+                : "No se pudo registrar/actualizar la enfermera en el backend.";
+        }
+    }
+}

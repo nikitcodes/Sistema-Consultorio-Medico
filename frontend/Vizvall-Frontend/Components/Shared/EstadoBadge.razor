@@ -1,0 +1,46 @@
+<span class="vz-status-badge vz-status-badge--@ResolvedTone @CssClass">
+    <i class="bi @ResolvedIcon" aria-hidden="true"></i>
+    <span>@ResolvedText</span>
+</span>
+
+@code {
+    [Parameter] public string? Estado { get; set; }
+    [Parameter] public string? Text { get; set; }
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public string? Tone { get; set; }
+    [Parameter] public string? CssClass { get; set; }
+
+    private string Normalized => (Estado ?? "").Trim().ToUpperInvariant();
+
+    private string ResolvedTone => !string.IsNullOrWhiteSpace(Tone) ? Tone : Normalized switch
+    {
+        "CONFIRMADA" or "ATENDIDA" or "PAGADO" or "COMPLETADO" or "ACTIVO" => "success",
+        "TRIAJE_REALIZADO" or "EN_PROCESO" or "RESERVADA" => "info",
+        "REPROGRAMADA" or "PENDIENTE" or "EN_VERIFICACION" => "warning",
+        "CANCELADA" or "ANULADO" or "RECHAZADO" or "INACTIVO" => "danger",
+        _ => "neutral"
+    };
+
+    private string ResolvedIcon => !string.IsNullOrWhiteSpace(Icon) ? Icon : Normalized switch
+    {
+        "CONFIRMADA" or "ATENDIDA" or "PAGADO" or "COMPLETADO" or "ACTIVO" => "bi-check-circle-fill",
+        "TRIAJE_REALIZADO" => "bi-clipboard2-pulse",
+        "EN_PROCESO" or "RESERVADA" => "bi-clock-fill",
+        "REPROGRAMADA" or "PENDIENTE" or "EN_VERIFICACION" => "bi-hourglass-split",
+        "CANCELADA" or "ANULADO" or "RECHAZADO" => "bi-x-circle-fill",
+        "INACTIVO" => "bi-dash-circle",
+        _ => "bi-info-circle-fill"
+    };
+
+    private string ResolvedText => !string.IsNullOrWhiteSpace(Text) ? Text : Normalized switch
+    {
+        "CONFIRMADA" => "Confirmada",
+        "TRIAJE_REALIZADO" => "Triaje realizado",
+        "ATENDIDA" => "Atendida",
+        "CANCELADA" => "Cancelada",
+        "REPROGRAMADA" => "Reprogramada",
+        "PENDIENTE" => "Pendiente",
+        "PAGADO" => "Pagado",
+        _ => string.IsNullOrWhiteSpace(Estado) ? "Sin estado" : Estado
+    };
+}

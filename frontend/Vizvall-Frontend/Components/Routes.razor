@@ -1,0 +1,26 @@
+<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+            <NotAuthorized>
+                @if (context.User.Identity?.IsAuthenticated != true)
+                {
+                    <Layout.RedirectToLogin />
+                }
+                else
+                {
+                    <div class="container py-5">
+                        <div class="alert alert-warning d-flex align-items-center gap-2 mb-3" role="alert">
+                            <i class="bi bi-shield-lock-fill fs-4"></i>
+                            <div>No tienes permisos para ver esta página con tu rol.</div>
+                        </div>
+                        <a href="/inicio" class="btn btn-outline-primary">Volver al inicio</a>
+                    </div>
+                }
+            </NotAuthorized>
+            <Authorizing>
+                <p class="text-center text-muted p-4">Verificando acceso...</p>
+            </Authorizing>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+</Router>

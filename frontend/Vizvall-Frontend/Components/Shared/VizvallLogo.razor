@@ -1,0 +1,16 @@
+<svg width="@Width" height="@Height" viewBox="0 0 100 80" fill="none" xmlns="http://www.w3.org/2000/svg"
+     class="vz-logo @CssClass" aria-hidden="true" focusable="false">
+    <path d="M10 10 L42 70 L58 45 L68 45 L75 25 L83 60 L90 42 L98 42"
+          stroke="@(OnDark ? "var(--vz-logo-pulse-dark)" : "var(--vz-primary)")"
+          stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M52 35 L65 10 L85 10 L75 30"
+          stroke="var(--vz-brand-accent)"
+          stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
+
+@code {
+    [Parameter] public int Width { get; set; } = 32;
+    [Parameter] public int Height { get; set; } = 26;
+    [Parameter] public bool OnDark { get; set; } = true;
+    [Parameter] public string? CssClass { get; set; }
+}

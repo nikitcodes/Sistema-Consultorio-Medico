@@ -1,0 +1,182 @@
+@page "/admin/cuentas"
+@attribute [Authorize(Roles = "ADMINISTRADOR")]
+@layout MainLayout
+@inject UserSessionService UserSession
+
+<PageTitle>Cuentas de Usuario - Vizvall</PageTitle>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white py-3 d-flex flex-wrap gap-2 justify-content-between align-items-center">
+        <div>
+            <h1 class="h5 fw-bold mb-0">Cuentas de Usuario</h1>
+            <span class="text-muted small">Toda cuenta nueva se crea con usuario = DNI y contraseña = DNI.</span>
+        </div>
+        <div class="dropdown">
+            <button class="btn btn-danger btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                <i class="bi bi-person-plus me-1"></i> Nueva cuenta
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" href="/admin/pacientes/nuevo"><i class="bi bi-person-heart me-2"></i>Paciente</a></li>
+                <li><a class="dropdown-item" href="/admin/enfermeras/nuevo"><i class="bi bi-clipboard2-pulse me-2"></i>Enfermera</a></li>
+                <li><a class="dropdown-item" href="/admin/medicos-generales/nuevo"><i class="bi bi-hospital me-2"></i>Médico general</a></li>
+                <li><a class="dropdown-item" href="/admin/medicos-especialistas/nuevo"><i class="bi bi-star me-2"></i>Médico especialista</a></li>
+                <li><a class="dropdown-item" href="/admin/administrativos/nuevo"><i class="bi bi-shield-shaded me-2"></i>Personal administrativo</a></li>
+            </ul>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="row g-2 mb-3">
+            <div class="col-md-8">
+                <input type="text" class="form-control" placeholder="Buscar por DNI, nombre o correo..." @bind="filtro" @bind:event="oninput" />
+            </div>
+            <div class="col-md-4">
+                <select class="form-select" @bind="filtroTipo">
+                    <option value="">Todos los tipos</option>
+                    <option value="PACIENTE">Pacientes</option>
+                    <option value="PERSONAL_ENFERMERIA">Enfermería</option>
+                    <option value="MEDICO_GENERAL">Médicos generales</option>
+                    <option value="MEDICO_ESPECIALISTA">Médicos especialistas</option>
+                    <option value="PERSONAL_ADMINISTRATIVO">Administrativos</option>
+                </select>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(mensajeOk))
+        {
+            <div class="alert alert-success alert-dismissible small">
+                @mensajeOk
+                <button type="button" class="btn-close" @onclick="() => mensajeOk = null"></button>
+            </div>
+        }
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <div class="alert alert-danger alert-dismissible small">
+                @mensajeError
+                <button type="button" class="btn-close" @onclick="() => mensajeError = null"></button>
+            </div>
+        }
+
+        <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle small">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Usuario (DNI)</th>
+                        <th>Nombre</th>
+                        <th>Tipo</th>
+                        <th>Correo</th>
+                        <th class="text-end">Contraseña</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (cuentas == null)
+                    {
+                        <tr><td colspan="5" class="text-center py-3"><span class="spinner-border spinner-border-sm me-2"></span>Cargando cuentas...</td></tr>
+                    }
+                    else if (!Filtradas.Any())
+                    {
+                        <tr><td colspan="5" class="text-center text-muted py-3">No hay cuentas para mostrar</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var c in Filtradas)
+                        {
+                            <tr>
+                                <td class="font-monospace">@c.Dni</td>
+                                <td>@c.Nombre</td>
+                                <td><span class="badge @c.Badge">@c.TipoTexto</span></td>
+                                <td>@c.Correo</td>
+                                <td class="text-end">
+                                    @if (confirmandoId == c.Id)
+                                    {
+                                        <span class="me-2">¿Volver a su DNI?</span>
+                                        <button class="btn btn-warning btn-sm me-1" disabled="@procesando" @onclick="() => Restablecer(c)">Sí</button>
+                                        <button class="btn btn-outline-secondary btn-sm" @onclick="() => confirmandoId = null">No</button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-outline-warning btn-sm" @onclick="() => confirmandoId = c.Id"
+                                                disabled="@(c.Id == UserSession.PersonaId)"
+                                                title="@(c.Id == UserSession.PersonaId ? "Cambie su propia contraseña desde Mi Cuenta" : "La contraseña vuelve a ser el DNI")">
+                                            <i class="bi bi-arrow-counterclockwise me-1"></i>Restablecer a DNI
+                                        </button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (cuentas != null)
+        {
+            <div class="text-muted small">@Filtradas.Count() de @cuentas.Count cuentas</div>
+        }
+    </div>
+</div>
+
+@code {
+    private record Cuenta(int Id, string Dni, string Nombre, string Correo, string Tipo, string TipoTexto, string Badge);
+
+    private readonly PacienteRestService pacienteServicio = new();
+    private readonly PersonalEnfermeriaRestService enfermeriaServicio = new();
+    private readonly MedicoGeneralRestService medicoGeneralServicio = new();
+    private readonly MedicoEspecialistaRestService medicoEspecialistaServicio = new();
+    private readonly PersonalAdministrativoRestService administrativoServicio = new();
+
+    private List<Cuenta>? cuentas;
+    private string filtro = "";
+    private string filtroTipo = "";
+    private int? confirmandoId;
+    private bool procesando;
+    private string? mensajeOk;
+    private string? mensajeError;
+
+    private IEnumerable<Cuenta> Filtradas => (cuentas ?? new())
+        .Where(c => string.IsNullOrEmpty(filtroTipo) || c.Tipo == filtroTipo)
+        .Where(c => string.IsNullOrWhiteSpace(filtro)
+                    || c.Dni.Contains(filtro.Trim(), StringComparison.OrdinalIgnoreCase)
+                    || c.Nombre.Contains(filtro.Trim(), StringComparison.OrdinalIgnoreCase)
+                    || c.Correo.Contains(filtro.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        var pac = pacienteServicio.ListarAsync();
+        var enf = enfermeriaServicio.ListarAsync();
+        var mg = medicoGeneralServicio.ListarAsync();
+        var me = medicoEspecialistaServicio.ListarAsync();
+        var adm = administrativoServicio.ListarAsync();
+        await Task.WhenAll(pac, enf, mg, me, adm);
+
+        var lista = new List<Cuenta>();
+        lista.AddRange(pac.Result.Select(p => Crear(p, "PACIENTE", "Paciente", "bg-danger")));
+        lista.AddRange(enf.Result.Select(p => Crear(p, "PERSONAL_ENFERMERIA", "Enfermería", "bg-warning text-dark")));
+        lista.AddRange(mg.Result.Select(p => Crear(p, "MEDICO_GENERAL", "Médico general", "bg-primary")));
+        lista.AddRange(me.Result.Select(p => Crear(p, "MEDICO_ESPECIALISTA", "Médico especialista", "bg-info text-dark")));
+        lista.AddRange(adm.Result.Select(p => Crear(p, "PERSONAL_ADMINISTRATIVO", "Administrativo", "bg-secondary")));
+        cuentas = lista.OrderBy(c => c.Nombre).ToList();
+    }
+
+    private static Cuenta Crear(PersonaDto p, string tipo, string texto, string badge) =>
+        new(p.Id, p.Dni, p.NombreCompleto, p.Correo ?? "", tipo, texto, badge);
+
+    private async Task Restablecer(Cuenta c)
+    {
+        procesando = true;
+        mensajeOk = null;
+        mensajeError = null;
+        try
+        {
+            await UserSession.RestablecerContrasenaAsync(c.Id);
+            mensajeOk = $"La contraseña de {c.Nombre} ahora es su DNI ({c.Dni}).";
+        }
+        catch (Exception ex)
+        {
+            mensajeError = ex.Message;
+        }
+        finally
+        {
+            procesando = false;
+            confirmandoId = null;
+        }
+    }
+}

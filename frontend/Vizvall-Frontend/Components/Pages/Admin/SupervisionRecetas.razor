@@ -1,0 +1,101 @@
+﻿@page "/admin/supervision/recetas"
+@attribute [Authorize(Roles = "ADMINISTRADOR")]
+@layout MainLayout
+
+<PageTitle>Supervisión de Recetas - Vizvall</PageTitle>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h1 class="h5 fw-bold mb-0">Supervisión Clínica: Recetas Emitidas (Solo Lectura)</h1>
+        <button class="btn btn-outline-danger btn-sm" @onclick="CargarDatos">Actualizar</button>
+    </div>
+    <div class="card-body">
+        <div class="input-group mb-3">
+            <input type="text" class="form-control" placeholder="Buscar por paciente, médico o medicamento..." @bind="filtroBusqueda" />
+            <button class="btn btn-outline-secondary" type="button" @onclick="StateHasChanged">Buscar</button>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>N° Receta</th>
+                        <th>Fecha</th>
+                        <th>Paciente</th>
+                        <th>Médico</th>
+                        <th>Medicamentos Prescritos</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (listaRecetas == null)
+                    {
+                        <tr><td colspan="5" class="text-center py-3"><div class="spinner-border spinner-border-sm text-danger me-2"></div>Cargando recetas...</td></tr>
+                    }
+                    else if (!RecetasFiltradas.Any())
+                    {
+                        <tr><td colspan="5" class="text-center text-muted py-3">No hay datos para mostrar</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var r in RecetasFiltradas)
+                        {
+                            <tr>
+                                <td><span class="badge bg-light text-dark border">REC-@r.IdReceta.ToString("D4")</span></td>
+                                <td>@r.FechaEmision</td>
+                                <td class="fw-semibold">@(r.Paciente?.NombreCompleto ?? r.Atencion?.CitaAsociada?.Paciente?.NombreCompleto ?? "Paciente")</td>
+                                <td>@(r.Medico?.NombreCompleto ?? r.Atencion?.CitaAsociada?.Medico?.NombreCompleto ?? "Dr. Asignado")</td>
+                                <td>
+                                    @if (r.Receta != null && r.Receta.Any())
+                                    {
+                                        <ul class="list-unstyled mb-0 small">
+                                            @foreach (var med in r.Receta)
+                                            {
+                                                <li>• <strong>@(med.Medicamento?.NombreMedicamento ?? "Medicamento")</strong>: @med.Dosis (@med.DuracionTratamiento)</li>
+                                            }
+                                        </ul>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">Sin medicamentos registrados</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@code {
+    private RecetaRestService servicio = new();
+    private List<RecetaDto>? listaRecetas;
+    private string filtroBusqueda = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        listaRecetas = await servicio.ListarAsync();
+    }
+
+    private IEnumerable<RecetaDto> RecetasFiltradas
+    {
+        get
+        {
+            if (listaRecetas == null) return Enumerable.Empty<RecetaDto>();
+            if (string.IsNullOrWhiteSpace(filtroBusqueda)) return listaRecetas;
+            return listaRecetas.Where(r =>
+                (r.FechaEmision != null && r.FechaEmision.Contains(filtroBusqueda, StringComparison.OrdinalIgnoreCase)) ||
+                (r.Paciente != null && r.Paciente.NombreCompleto.Contains(filtroBusqueda, StringComparison.OrdinalIgnoreCase)) ||
+                (r.Medico != null && r.Medico.NombreCompleto.Contains(filtroBusqueda, StringComparison.OrdinalIgnoreCase)) ||
+                (r.Atencion?.CitaAsociada?.Paciente != null && r.Atencion.CitaAsociada.Paciente.NombreCompleto.Contains(filtroBusqueda, StringComparison.OrdinalIgnoreCase)) ||
+                (r.Receta != null && r.Receta.Any(m => m.Medicamento != null && m.Medicamento.NombreMedicamento.Contains(filtroBusqueda, StringComparison.OrdinalIgnoreCase)))
+            );
+        }
+    }
+}

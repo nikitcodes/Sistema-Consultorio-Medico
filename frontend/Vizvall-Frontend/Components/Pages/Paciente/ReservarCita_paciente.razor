@@ -1,0 +1,694 @@
+﻿@page "/paciente/reservar_cita"
+@attribute [Authorize(Roles = "PACIENTE")]
+@inject UserSessionService UserSession
+@layout MainLayout
+@using System.Globalization
+@using Vizvall_Frontend.Components.Pages.Paciente
+
+<PageTitle>Reservar Cita - Vizvall</PageTitle>
+
+@if (!iniciado)
+{
+    <div class="d-flex justify-content-center align-items-center py-4 py-md-5">
+        <div class="card text-center vz-welcome-card">
+            <div class="card-body p-4 p-md-5">
+                <div class="vz-icon-tile vz-icon-tile--lg mx-auto mb-4" aria-hidden="true">
+                    <i class="bi bi-calendar-plus"></i>
+                </div>
+                <h1 class="h3 fw-bold">Agenda tu cita fácil y rápido</h1>
+                <p class="text-body-secondary mb-4">Elige tu especialidad, el médico y un horario libre en pocos pasos.</p>
+                <div class="d-flex flex-column flex-sm-row justify-content-center gap-2">
+                    <button type="button"
+                            class="btn btn-primary btn-lg px-5"
+                            @onclick="Iniciar">
+                        Agendar
+                    </button>
+                    <a href="/paciente/inicio_paciente"
+                       class="btn btn-outline-secondary btn-lg px-5">
+                        Volver
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 rounded-3 bg-body-tertiary border px-3 py-2 mb-3 small">
+        <span><strong>Proceso de agendamiento</strong>: Cita médica</span>
+        <span class="text-primary fw-semibold">* Todas las selecciones son obligatorias</span>
+    </div>
+
+    <nav class="card mb-4" aria-label="Progreso de reserva">
+        <div class="card-body">
+            <div class="row g-3">
+                @for (var i = 1; i <= nombresPaso.Length; i++)
+                {
+                    var n = i;
+                    var circulo = n < paso ? "vz-step-circle--done"
+                                : n == paso ? "vz-step-circle--active"
+                                : "vz-step-circle--pending";
+                    var sufijo = n < paso ? " · Completado" : n == paso ? " · En curso" : "";
+                    <div class="col-6 col-md-3">
+                        <div class="d-flex align-items-center gap-2 @(n > paso ? "opacity-50" : "")">
+                            <div class="vz-step-circle @circulo" aria-hidden="true">
+                                @if (n < paso)
+                                {
+                                    <i class="bi bi-check-lg"></i>
+                                }
+                                else
+                                {
+                                    @n
+                                }
+                            </div>
+                            <div class="vz-min-w-0">
+                                <div class="small text-body-secondary">@($"Paso {n}{sufijo}")</div>
+                                <div class="fw-semibold text-truncate">@nombresPaso[n - 1]</div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </nav>
+
+    @if (paso == 1)
+    {
+        <div class="card">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold mb-1">Elige la especialidad para tu atención</h2>
+                <p class="text-body-secondary">Luego verás los médicos que la atienden.</p>
+                <div class="row g-3">
+                    @foreach (var espClave in listaEspecialidades)
+                    {
+                        var elegido = string.Equals(especialidadSeleccionada, espClave, StringComparison.OrdinalIgnoreCase);
+
+                        <div class="col-6 col-md-3">
+                            <button type="button"
+                                    class="btn w-100 py-3 flex-column vz-choice-card @(elegido ? "vz-choice-card--selected" : "")"
+                                    aria-pressed="@elegido"
+                                    @onclick="() => ElegirEspecialidad(espClave)">
+                                <i class="bi @IconoEsp(espClave) fs-4 d-block" aria-hidden="true"></i>
+                                <span class="fw-semibold small">@NombreEsp(espClave)</span>
+                            </button>
+                        </div>
+                    }
+                </div>
+                <div class="d-flex flex-wrap justify-content-between gap-2 mt-4">
+                    <button type="button" class="btn btn-outline-secondary px-4" @onclick="Salir">
+                        <i class="bi bi-arrow-left" aria-hidden="true"></i>Atrás
+                    </button>
+                    <button type="button" class="btn btn-primary px-4" disabled="@(string.IsNullOrWhiteSpace(especialidadSeleccionada))" @onclick="@(() => paso = 2)">
+                        Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+    else if (paso == 2 && !string.IsNullOrWhiteSpace(especialidadSeleccionada))
+    {
+        var medicosDisponibles = MedicosDeEspecialidad();
+
+        <div class="row g-4 align-items-start">
+            <aside class="col-lg-4">
+                <div class="card mb-3">
+                    <div class="card-body p-3">
+                        @if (medicoSeleccionado is null)
+                        {
+                            <div class="text-center text-body-secondary py-3">
+                                <i class="bi bi-person-badge display-6" aria-hidden="true"></i>
+                                <p class="mb-0 mt-2 small">Aún no eliges un médico.</p>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="d-flex align-items-center gap-2 mb-3">
+                                <div class="vz-avatar vz-avatar--md" aria-hidden="true">
+                                    @Iniciales(medicoSeleccionado.NombreCompleto)
+                                </div>
+
+                                <div class="vz-min-w-0">
+                                    <h2 class="h6 fw-bold mb-1">Dr(a). @medicoSeleccionado.NombreCompleto</h2>
+
+                                    <span class="badge bg-secondary-subtle">
+                                        @NombreEsp(medicoSeleccionado.Especialidad ?? especialidadSeleccionada)
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="row gx-2 rounded-3 bg-body-tertiary border p-2 mx-0 small vz-tabular">
+                                <div class="col-6">
+                                    <div class="small text-body-secondary">Duración</div>
+                                    <div class="fw-bold">@DuracionMin minutos</div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="small text-body-secondary">Consulta</div>
+                                    <div class="fw-bold">S/ @Precio(especialidadSeleccionada).ToString("N2")</div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="d-flex gap-2 rounded-3 bg-body-tertiary border p-3 small">
+                    <i class="bi bi-clipboard-check fs-5 text-primary flex-shrink-0" aria-hidden="true"></i>
+                    <div>
+                        <div class="fw-semibold">Recomendación para tu cita</div>
+                        <div class="text-body-secondary">Llega con 15 minutos de anticipación para el control de triaje.</div>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-start gap-2 rounded-3 bg-warning-subtle p-3 small mt-3">
+                    <i class="bi bi-shield-check fs-5 flex-shrink-0" aria-hidden="true"></i>
+                    <div>
+                        <div class="fw-bold">Política</div>
+                        Cancelación o reprogramación libre con anticipación.
+                    </div>
+                </div>
+            </aside>
+
+            <div class="col-lg-8 d-flex flex-column gap-4">
+                <section class="card">
+                    <div class="card-body p-4">
+                        <h2 class="h5 fw-bold mb-3">1. Elige tu médico</h2>
+
+                        @if (cargandoMedicos)
+                        {
+                            <Skeleton Variant="lines" Rows="3" AriaLabel="Cargando médicos disponibles..." />
+                        }
+                        else if (medicosDisponibles.Count == 0)
+                        {
+                            <EmptyState Icon="bi-person-x"
+                                        Title="No hay médicos disponibles"
+                                        Description="No hay médicos registrados para esta especialidad en este momento." />
+                        }
+                        else
+                        {
+                            <div class="row g-3">
+                                @foreach (var m in medicosDisponibles)
+                                {
+                                    var elegido = medicoSeleccionado?.Id == m.Id;
+                                    <div class="col-md-6">
+                                        <button type="button"
+                                                class="btn w-100 text-start justify-content-start p-2 d-flex align-items-center gap-2 vz-choice-card @(elegido ? "vz-choice-card--selected" : "")"
+                                                aria-pressed="@elegido"
+                                                @onclick="() => ElegirMedico(m)">
+
+                                            <div class="vz-avatar vz-avatar--sm" aria-hidden="true">
+                                                @Iniciales(m.NombreCompleto)
+                                            </div>
+
+                                            <span class="fw-semibold small text-truncate">
+                                                Dr(a). @m.NombreCompleto
+                                            </span>
+
+                                            @if (elegido)
+                                            {
+                                                <i class="bi bi-check-circle-fill ms-auto" aria-hidden="true"></i>
+                                            }
+                                        </button>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </section>
+
+                @if (medicoSeleccionado is not null)
+                {
+                    <details class="card desplegable" open>
+                        <summary class="p-3 fw-bold d-flex justify-content-between align-items-center">
+                            <span>2. Elige la fecha</span>
+                            <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                        </summary>
+
+                        <div class="px-3 pb-3">
+                            <label for="fechaCita" class="form-label small text-body-secondary">
+                                Pulsa el calendario para seleccionar una fecha disponible (desde mañana).
+                            </label>
+
+                            <input id="fechaCita"
+                                   type="date"
+                                   class="form-control calendario-interactivo vz-tabular"
+                                   min="@hoy.AddDays(1).ToString("yyyy-MM-dd")"
+                                   @bind="fechaSel"
+                                   @bind:after="ActualizarFecha" />
+                        </div>
+                    </details>
+
+                    <details class="card desplegable" open="@(fechaSel is not null)">
+                        <summary class="p-3 fw-bold d-flex justify-content-between align-items-center">
+                            <span>3. Elige el horario</span>
+                            <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                        </summary>
+
+                        <div class="px-3 pb-3">
+                            @if (fechaSel is null)
+                            {
+                                <p class="text-body-secondary small mb-0">
+                                    Primero selecciona una fecha en el paso 2.
+                                </p>
+                            }
+                            else if (cargandoHorarios)
+                            {
+                                <Skeleton Variant="lines" Rows="2" AriaLabel="Consultando turnos disponibles..." />
+                            }
+                            else
+                            {
+                                <p class="small text-body-secondary">
+                                    @FechaLarga(fechaSel.Value)
+                                </p>
+
+                                @if (horariosDisponibles.Count == 0)
+                                {
+                                    <EmptyState Icon="bi-calendar-x"
+                                                Title="Sin turnos disponibles"
+                                                Description="No hay turnos disponibles para esta fecha. Por favor, selecciona otro día." />
+                                }
+                                else
+                                {
+                                    <div class="d-flex flex-wrap gap-2">
+                                        @foreach (var h in horariosDisponibles)
+                                        {
+                                            var elegido = horarioSel?.IdHorario == h.IdHorario;
+
+                                            <button type="button"
+                                                    class="btn horario-compacto vz-choice-card @(elegido ? "vz-choice-card--selected" : "")"
+                                                    aria-pressed="@elegido"
+                                                    @onclick="() => ElegirHorario(h)">
+                                                <i class="bi @(elegido ? "bi-check-circle-fill" : "bi-clock")" aria-hidden="true"></i>
+                                                <span>@(h.Inicio != default ? HoraTxt(h.Inicio) : h.HoraInicio)</span>
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                            }
+                        </div>
+                    </details>
+                }
+
+                <div class="card">
+                    <div class="card-body d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3">
+                        <button type="button" class="btn btn-outline-secondary px-4" @onclick="@(() => paso = 1)">
+                            <i class="bi bi-arrow-left" aria-hidden="true"></i>Atrás
+                        </button>
+                        <div class="text-sm-end small">
+                            <div class="text-body-secondary">Turno seleccionado:</div>
+                            <div class="fw-bold vz-tabular">
+                                @if (horarioSel is not null && fechaSel is not null)
+                                {
+                                    var hTxt = horarioSel.Inicio != default ? HoraTxt(horarioSel.Inicio) : horarioSel.HoraInicio;
+                                    @($"{FechaLarga(fechaSel.Value)} • {hTxt}")
+                                }
+                                else
+                                {
+                                    <span>Ninguno</span>
+                                }
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-primary px-4" disabled="@(horarioSel is null)" @onclick="@(() => paso = 3)">
+                            Continuar <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else if (paso == 3 && medicoSeleccionado is not null && horarioSel is not null && fechaSel is not null)
+    {
+        <div class="card">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold mb-3">Resumen de tu cita</h2>
+
+                @if (!string.IsNullOrWhiteSpace(errorReserva))
+                {
+                    <div class="alert alert-danger alert-dismissible d-flex align-items-center mb-3" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill me-2 fs-5" aria-hidden="true"></i>
+                        <div>
+                            <strong>No se pudo completar la reserva:</strong>
+                            <div>@errorReserva</div>
+                        </div>
+                        <button type="button" class="btn-close ms-auto" aria-label="Cerrar" @onclick="() => errorReserva = null"></button>
+                    </div>
+                }
+
+                <dl class="row mb-0 text-start">
+                    <dt class="col-4 col-md-2 text-body-secondary">
+                        Servicio
+                    </dt>
+                    <dd class="col-8 col-md-10">
+                        @NombreEsp(especialidadSeleccionada)
+                    </dd>
+
+                    <dt class="col-4 col-md-2 text-body-secondary">
+                        Médico
+                    </dt>
+                    <dd class="col-8 col-md-10">
+                        Dr(a). @medicoSeleccionado.NombreCompleto
+                    </dd>
+
+                    <dt class="col-4 col-md-2 text-body-secondary">
+                        Fecha
+                    </dt>
+                    <dd class="col-8 col-md-10">
+                        @FechaLarga(fechaSel.Value)
+                    </dd>
+
+                    <dt class="col-4 col-md-2 text-body-secondary">
+                        Hora
+                    </dt>
+                    <dd class="col-8 col-md-10 vz-tabular">
+                        @(horarioSel.Inicio != default ? HoraTxt(horarioSel.Inicio) : horarioSel.HoraInicio)
+                        –
+                        @(horarioSel.Fin != default ? HoraTxt(horarioSel.Fin) : horarioSel.HoraFin)
+                    </dd>
+                </dl>
+                <div class="alert alert-secondary d-flex justify-content-between align-items-center mt-3 mb-0 py-2 px-3">
+                    <span class="fw-semibold">Costo total</span>
+                    <span class="fs-5 fw-bold text-primary vz-tabular">
+                        S/ @costoActual.ToString("N2")
+                    </span>
+                </div>
+                <div class="d-flex flex-wrap justify-content-between gap-2 mt-4">
+                    <button type="button" class="btn btn-outline-secondary px-4" @onclick="@(() => paso = 2)" disabled="@reservando">
+                        <i class="bi bi-arrow-left" aria-hidden="true"></i>Atrás
+                    </button>
+                    <button type="button"
+                            class="btn btn-primary px-4"
+                            disabled="@reservando"
+                            @onclick="() => mostrarPago = true">
+                        @if (reservando)
+                        {
+                            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                            <span>Procesando reserva...</span>
+                        }
+                        else
+                        {
+                            <span>Ir a pagar <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></span>
+                        }
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+    else if (paso == 4 && medicoSeleccionado is not null && horarioSel is not null && fechaSel is not null)
+    {
+        <div class="card">
+            <div class="card-body p-4 p-md-5 text-center">
+                <i class="bi bi-check-circle-fill display-3 text-success" aria-hidden="true"></i>
+                <h2 class="h4 fw-bold mt-3">¡Tu cita fue reservada con éxito!</h2>
+                <p class="text-body-secondary mb-1">Tu código de cita es</p>
+                <div class="display-6 fw-bold mb-3 text-primary vz-tabular">@codigoCita</div>
+                @if (!string.IsNullOrWhiteSpace(errorReserva)) { <div class="alert alert-warning">@errorReserva</div> }
+                <p class="mb-2 vz-tabular">
+                    Dr(a). @medicoSeleccionado.NombreCompleto · @FechaLarga(fechaSel.Value) · @(horarioSel.Inicio != default ? HoraTxt(horarioSel.Inicio) : horarioSel.HoraInicio)
+                </p>
+                <div class="mb-4">
+                    <EstadoBadge Tone="success" Icon="bi-check-circle-fill" Text="En verificación de pago por administración" />
+                </div>
+                <div class="d-flex justify-content-center">
+                    <a href="/paciente/citas_paciente" class="btn btn-primary px-4">
+                        Ver mis citas
+                    </a>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@if (medicoSeleccionado is not null)
+{
+    <Pago_popUp_paciente @bind-Visible="mostrarPago"
+                         Monto="@costoActual"
+                         Concepto="@NombreEsp(especialidadSeleccionada)"
+                         OnPagoConfirmado="PagoConfirmadoConDatos" />
+}
+
+@code {
+    private static readonly CultureInfo Es = new("es-PE");
+
+    private EspecialidadRestService especialidadServicio = new();
+    private MedicoGeneralRestService medicoGeneralServicio = new();
+    private MedicoEspecialistaRestService medicoEspecialistaServicio = new();
+    private HorarioPlantillaRestService horarioServicio = new();
+    private CitaMedicaRestService citaServicio = new();
+    private PacienteRestService pacienteServicio = new();
+    private ConsultaMedicaRestService consultaServicio = new();
+
+    private int PacienteIdPorDefecto => UserSession.PersonaId ?? 0;
+    private int pacienteIdActual;
+
+    private bool iniciado;
+    private int paso = 1;
+    private const int DuracionMin = 30;
+
+    private string especialidadSeleccionada = "";
+    private MedicoDto? medicoSeleccionado;
+    private DateOnly? fechaSel;
+    private HorarioDisponibilidadDto? horarioSel;
+    private string codigoCita = "";
+    private decimal costoActual = 70m;
+    private string? errorReserva;
+    private bool reservando;
+
+    private readonly DateOnly hoy = DateOnly.FromDateTime(DateTime.Now);
+    private static readonly string[] nombresPaso = { "Especialidad", "Médico, fecha y horario", "Resumen y costo", "Confirmación y pago" };
+
+    private List<string> listaEspecialidades = new();
+    private List<MedicoDto> todosMedicos = new();
+    private List<HorarioDisponibilidadDto> horariosDisponibles = new();
+    private List<ConsultaMedicaDto> listaConsultas = new();
+
+    private bool cargandoMedicos = false;
+    private bool cargandoHorarios = false;
+    private bool mostrarPago;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarCatalogos();
+    }
+
+    private async Task CargarCatalogos()
+    {
+        try
+        {
+            var p = await pacienteServicio.ObtenerPorIdAsync(PacienteIdPorDefecto);
+            if (p != null) pacienteIdActual = p.Id;
+
+            var espList = await especialidadServicio.ListarAsync();
+            if (espList != null && espList.Any())
+            {
+                listaEspecialidades = espList.Distinct().ToList();
+            }
+            else
+            {
+                listaEspecialidades = Enum.GetValues<TipoEspecialidad>()
+                    .Select(e => e.ToString())
+                    .ToList();
+            }
+
+            cargandoMedicos = true;
+            var generales = await medicoGeneralServicio.ListarAsync();
+            var especialistas = await medicoEspecialistaServicio.ListarAsync();
+            listaConsultas = await consultaServicio.ListarAsync();
+
+            todosMedicos = new List<MedicoDto>();
+            if (generales != null) todosMedicos.AddRange(generales);
+            if (especialistas != null) todosMedicos.AddRange(especialistas);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ReservarCita] Error al cargar catálogos: {ex.Message}");
+        }
+        finally
+        {
+            cargandoMedicos = false;
+        }
+    }
+
+    private void Iniciar() { iniciado = true; paso = 1; errorReserva = null; }
+    private void Salir() { iniciado = false; errorReserva = null; }
+
+    private void ElegirEspecialidad(string esp)
+    {
+        if (especialidadSeleccionada == esp) return;
+        especialidadSeleccionada = esp;
+        medicoSeleccionado = null;
+        costoActual = Precio(especialidadSeleccionada);
+        errorReserva = null;
+        LimpiarFechaYHorario();
+    }
+
+    private void ElegirMedico(MedicoDto m)
+    {
+        medicoSeleccionado = m;
+        var cons = listaConsultas.FirstOrDefault(c => c.MedicoAsignado?.Id == m.Id);
+        if (cons != null && cons.PrecioBase > 0)
+        {
+            costoActual = (decimal)cons.PrecioBase;
+        }
+        else
+        {
+            costoActual = Precio(especialidadSeleccionada);
+        }
+        errorReserva = null;
+        LimpiarFechaYHorario();
+    }
+
+    private void ElegirHorario(HorarioDisponibilidadDto h)
+    {
+        if (h.EstaReservado) return;
+        horarioSel = h;
+    }
+
+    private void LimpiarFechaYHorario()
+    {
+        fechaSel = null;
+        horarioSel = null;
+        horariosDisponibles.Clear();
+    }
+
+    private async Task ActualizarFecha()
+    {
+        horarioSel = null;
+        horariosDisponibles.Clear();
+
+        if (fechaSel.HasValue && fechaSel.Value <= hoy)
+        {
+            fechaSel = null;
+            return;
+        }
+
+        if (fechaSel.HasValue && medicoSeleccionado != null && medicoSeleccionado.Id > 0)
+        {
+            cargandoHorarios = true;
+            try
+            {
+                var fStr = fechaSel.Value.ToString("yyyy-MM-dd");
+                var result = await horarioServicio.ListarDisponiblesAsync(medicoSeleccionado.Id, fStr);
+                horariosDisponibles = result.Where(h => !h.EstaReservado).ToList();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[ReservarCita] Error al consultar horarios: {ex.Message}");
+            }
+            finally
+            {
+                cargandoHorarios = false;
+            }
+        }
+    }
+
+    private async Task PagoConfirmadoConDatos(Pago_popUp_paciente.PagoResultado datos)
+    {
+        await ConfirmarReserva(datos);
+    }
+
+    private async Task ConfirmarReserva(Pago_popUp_paciente.PagoResultado datos)
+    {
+        if (horarioSel == null) return;
+        errorReserva = null;
+        reservando = true;
+
+        try
+        {
+            var codigoOperacion = datos.CodigoAprobacion.Trim();
+
+            var input = new ReservaCitaInputDto
+            {
+                IdPaciente = pacienteIdActual,
+                IdHorario = horarioSel.IdHorario,
+                MetodoPago = datos.MetodoPago,
+                ReferenciaOperacion = codigoOperacion,
+                MontoPagado = (double)datos.MontoPagado
+            };
+
+            var citaCreada = await citaServicio.ReservarCitaAsync(input);
+            if (citaCreada != null && !string.IsNullOrWhiteSpace(citaCreada.CodigoCita))
+            {
+                codigoCita = citaCreada.CodigoCita;
+                paso = 4;
+                if (datos.ComprobanteUrl != null && citaCreada.Pago?.IdPago > 0)
+                {
+                    var pagos = new PagoRestService();
+                    if (await pagos.EvidenciaAsync(citaCreada.Pago.IdPago, codigoOperacion, datos.ComprobanteUrl, null) == null)
+                        errorReserva = "La reserva fue creada. No se pudo adjuntar el comprobante: " + pagos.UltimoError + ". Reintenta desde Mis citas.";
+                }
+            }
+            else
+            {
+                errorReserva = !string.IsNullOrWhiteSpace(citaServicio.UltimoError)
+                    ? citaServicio.UltimoError
+                    : "No se pudo registrar la reserva en el servidor. Verifica el horario seleccionado.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorReserva = $"Error al procesar reserva: {ex.Message}";
+        }
+        finally
+        {
+            reservando = false;
+        }
+        if (paso != 4) throw new InvalidOperationException(errorReserva ?? "No se pudo reservar.");
+    }
+
+    private List<MedicoDto> MedicosDeEspecialidad()
+    {
+        if (string.IsNullOrWhiteSpace(especialidadSeleccionada))
+            return new List<MedicoDto>();
+
+        var espNormalizada = especialidadSeleccionada.Replace("_", " ").Trim().ToUpperInvariant();
+
+        return todosMedicos.Where(m =>
+        {
+            if (string.IsNullOrWhiteSpace(m.Especialidad))
+                return espNormalizada == "MEDICINA GENERAL";
+
+            var espMed = m.Especialidad.Replace("_", " ").Trim().ToUpperInvariant();
+            return espMed.Contains(espNormalizada) || espNormalizada.Contains(espMed);
+        }).ToList();
+    }
+
+    private static string Mayus(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s[1..];
+    private static string FechaLarga(DateOnly d) => Mayus(d.ToString("dddd dd 'de' MMMM", Es));
+    private static string HoraTxt(TimeOnly t) => t.ToString("hh:mm tt", CultureInfo.InvariantCulture);
+    private static string Iniciales(string nombre) =>
+        string.Concat(nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpper(p[0])));
+
+    private static string NombreEsp(string e) => e.Replace("_", " ") switch
+    {
+        "MEDICINA GENERAL" => "Medicina General",
+        "CIRUGIA CARDIOVASCULAR" => "Cardiología",
+        "GINECOLOGIA" => "Ginecología",
+        "TRAUMATOLOGIA" => "Traumatología",
+        "OFTALMOLOGIA" => "Oftalmología",
+        "NUTRICION" => "Nutrición",
+        "UROLOGIA" => "Urología",
+        "MEDICINA INTERNA" => "Medicina Interna",
+        _ => CultureInfo.CurrentCulture.TextInfo.ToTitleCase(e.ToLowerInvariant().Replace("_", " "))
+    };
+
+    private static string IconoEsp(string e) => e.Replace("_", " ") switch
+    {
+        "MEDICINA GENERAL" => "bi-clipboard2-pulse",
+        "CIRUGIA CARDIOVASCULAR" => "bi-heart-pulse",
+        "GINECOLOGIA" => "bi-gender-female",
+        "TRAUMATOLOGIA" => "bi-bandaid",
+        "OFTALMOLOGIA" => "bi-eye",
+        "NUTRICION" => "bi-apple",
+        "UROLOGIA" => "bi-droplet",
+        _ => "bi-hospital"
+    };
+
+    private static decimal Precio(string e) => e.Replace("_", " ") switch
+    {
+        "MEDICINA GENERAL" => 70m,
+        "MEDICINA INTERNA" => 130m,
+        "CIRUGIA CARDIOVASCULAR" => 180m,
+        "GINECOLOGIA" => 120m,
+        "TRAUMATOLOGIA" => 130m,
+        "OFTALMOLOGIA" => 110m,
+        "NUTRICION" => 90m,
+        "UROLOGIA" => 140m,
+        _ => 100m
+    };
+}

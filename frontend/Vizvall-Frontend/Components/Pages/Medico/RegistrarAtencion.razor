@@ -1,0 +1,1223 @@
+﻿@page "/medico/atenciones/nueva/{CitaId:int?}"
+@attribute [Authorize(Roles = "MEDICO")]
+@layout MainLayout
+@inject NavigationManager NavManager
+@inject UserSessionService UserSession
+
+<PageTitle>@(esModoEdicion ? "Editar Atención Médica" : "Registrar Atención Médica") - Vizvall</PageTitle>
+
+<div class="card">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="d-flex align-items-center flex-wrap gap-2">
+            <h1 class="h5 fw-bold mb-0">@(esModoEdicion ? "Editar Atención Médica" : "Registrar Atención Médica")</h1>
+            <span class="badge rounded-pill @(esModoEdicion ? "bg-warning-subtle" : (citaActual != null ? "bg-primary-subtle" : "bg-secondary-subtle"))">
+                @(esModoEdicion ? $"Editando Atención #{idAtencionExistente} - Cita #{CitaId}" : (citaActual != null ? $"Cita #{CitaId}" : "Atención Libre"))
+            </span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a href="/medico/atenciones" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-journal-medical" aria-hidden="true"></i>Ver Atenciones
+            </a>
+            <a href="/medico/citas-medicas" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i>Volver a Citas
+            </a>
+        </div>
+    </div>
+
+    <div class="card-body">
+        @if (!string.IsNullOrEmpty(mensajeErrorServidor))
+        {
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>@mensajeErrorServidor
+                <button type="button" class="btn-close" aria-label="Cerrar error" @onclick="() => mensajeErrorServidor = null"></button>
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(mensajeExito))
+        {
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>@mensajeExito
+                <button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => mensajeExito = null"></button>
+            </div>
+        }
+
+        @* ── BLOQUE DE TRIAJE (solo lectura, precargado) ── *@
+        @if (triajeActual != null)
+        {
+            <section class="vz-vitals-summary" aria-label="Signos Vitales del Triaje">
+                <h2 class="h6 fw-bold mb-3 text-secondary">
+                    <i class="bi bi-heart-pulse me-2 text-primary" aria-hidden="true"></i>Signos Vitales del Triaje
+                </h2>
+                <div class="row g-3 vz-tabular">
+                    <div class="col-6 col-md-4 col-lg-2">
+                        <span class="vz-meta-label">Peso</span>
+                        <div class="vz-meta-value">@triajeActual.PesoKg kg</div>
+                    </div>
+                    <div class="col-6 col-md-4 col-lg-2">
+                        <span class="vz-meta-label">Talla</span>
+                        <div class="vz-meta-value">@triajeActual.TallaMetros m</div>
+                    </div>
+                    <div class="col-6 col-md-4 col-lg-2">
+                        <span class="vz-meta-label">IMC</span>
+                        <div class="vz-meta-value">
+                            @if (triajeActual.TallaMetros > 0)
+                            {
+                                var imc = triajeActual.PesoKg / (triajeActual.TallaMetros * triajeActual.TallaMetros);
+                                <span>@imc.ToString("0.0")</span>
+                                <small class="text-muted ms-1 fw-normal">
+                                    @(imc < 18.5 ? "Bajo peso" : imc < 25 ? "Normal" : imc < 30 ? "Sobrepeso" : "Obesidad")
+                                </small>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-4 col-lg-2">
+                        <span class="vz-meta-label">Presión Arterial</span>
+                        <div class="vz-meta-value">@(triajeActual.PresionArterial ?? "—")</div>
+                    </div>
+                    <div class="col-6 col-md-4 col-lg-2">
+                        <span class="vz-meta-label">Temperatura</span>
+                        <div class="vz-meta-value">@triajeActual.TemperaturaCelsius °C</div>
+                    </div>
+                    <div class="col-6 col-md-4 col-lg-2">
+                        <span class="vz-meta-label">Frec. Cardíaca</span>
+                        <div class="vz-meta-value">@triajeActual.FrecuenciaCardiacaLpm lpm</div>
+                    </div>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(triajeActual.FechaHora))
+                {
+                    <div class="mt-2">
+                        <small class="text-muted vz-tabular">
+                            <i class="bi bi-clock me-1" aria-hidden="true"></i>Triaje registrado: @triajeActual.FechaHora
+                        </small>
+                    </div>
+                }
+            </section>
+        }
+        else if (citaActual != null)
+        {
+            <div class="alert alert-warning py-2 mb-4" role="status">
+                <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
+                Este paciente aún no tiene un triaje registrado.
+            </div>
+        }
+
+        @* ── FLUJO EN 3 ACORDEONES: 1) ATENCIÓN MÉDICA  2) RECETA  3) ORDEN DE LABORATORIO ── *@
+        <div class="accordion" id="accordionFlujoAtencion">
+
+            @* ================= ACORDEÓN 1: ATENCIÓN MÉDICA ================= *@
+            <div class="accordion-item">
+                <h2 class="accordion-header" id="headingAtencion">
+                    <button type="button"
+                            class="accordion-button @(acordeonAtencionAbierto ? "" : "collapsed") fw-semibold"
+                            aria-expanded="@acordeonAtencionAbierto.ToString().ToLowerInvariant()"
+                            aria-controls="collapseAtencion"
+                            @onclick="() => acordeonAtencionAbierto = !acordeonAtencionAbierto">
+                        <i class="bi bi-stethoscope me-2 text-primary" aria-hidden="true"></i>
+                        <span>1. Evaluación Clínica, Diagnósticos CIE-10 e Indicaciones</span>
+                        @if (idAtencionExistente > 0)
+                        {
+                            <span class="badge bg-success-subtle ms-2">Guardada #@idAtencionExistente</span>
+                        }
+                    </button>
+                </h2>
+                <div id="collapseAtencion"
+                     class="accordion-collapse collapse @(acordeonAtencionAbierto ? "show" : "")"
+                     aria-labelledby="headingAtencion">
+                    <div class="accordion-body">
+                        <EditForm Model="modelo" OnValidSubmit="GuardarAtencion">
+                            <DataAnnotationsValidator />
+                            <div class="row g-3">
+                                @if (citaActual == null && !CitaId.HasValue && listaCitasPendientes != null && listaCitasPendientes.Any())
+                                {
+                                    <div class="col-12">
+                                        <label class="form-label" for="selectCitaAtencion">Seleccionar Cita Médica a Atender / Editar</label>
+                                        <select id="selectCitaAtencion" class="form-select" @onchange="OnCitaSeleccionada">
+                                            <option value="0">-- Seleccione una cita --</option>
+                                            @foreach (var c in listaCitasPendientes)
+                                            {
+                                                <option value="@c.IdCita">Cita #@c.IdCita - @(c.Paciente?.NombreCompleto ?? "Paciente") (@c.FechaCita @c.HoraCita) - Estado: @c.EstadoCita</option>
+                                            }
+                                        </select>
+                                    </div>
+                                }
+
+                                <div class="col-12">
+                                    <label class="form-label" for="atencionPaciente">Paciente</label>
+                                    <InputText id="atencionPaciente" class="form-control" @bind-Value="modelo.Paciente" placeholder="DNI o nombres del paciente" readonly="@(citaActual != null)" />
+                                    <ValidationMessage For="@(() => modelo.Paciente)" class="text-danger small" />
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label" for="atencionAnalisis">Análisis Clínico (Anamnesis y Hallazgos)</label>
+                                    <InputTextArea id="atencionAnalisis" class="form-control" rows="3" @bind-Value="modelo.Analisis" placeholder="Detalle anamnesis, examen físico, observaciones clínicas..." />
+                                    <ValidationMessage For="@(() => modelo.Analisis)" class="text-danger small" />
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label" for="atencionIndicaciones">Indicaciones Médicas</label>
+                                    <InputTextArea id="atencionIndicaciones" class="form-control" rows="2" @bind-Value="modelo.Indicaciones" placeholder="Tratamiento sugerido, cuidados, reposo, recomendaciones..." />
+                                    <ValidationMessage For="@(() => modelo.Indicaciones)" class="text-danger small" />
+                                </div>
+                            </div>
+
+                            <div class="mt-4 pt-3 border-top">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                    <h3 class="h6 fw-bold mb-0">Diagnósticos CIE-10 Asociados</h3>
+                                    <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalCie10">
+                                        <i class="bi bi-search" aria-hidden="true"></i>Buscar en Catálogo CIE-10
+                                    </button>
+                                </div>
+                                <div class="table-responsive">
+                                    <table class="table table-striped table-hover align-middle vz-table-mobile-cards">
+                                        <thead>
+                                            <tr>
+                                                <th>Código CIE-10</th>
+                                                <th>Descripción</th>
+                                                <th>Categoría</th>
+                                                <th class="text-end">Acción</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @if (!diagnosticosSeleccionados.Any())
+                                            {
+                                                <tr>
+                                                    <td colspan="4" class="p-3">
+                                                        <EmptyState Icon="bi-clipboard2-x"
+                                                                    Title="No hay diagnósticos asociados a esta atención"
+                                                                    Description="Use el botón «Buscar en Catálogo CIE-10» para agregar uno o más diagnósticos." />
+                                                    </td>
+                                                </tr>
+                                            }
+                                            else
+                                            {
+                                                @foreach (var diag in diagnosticosSeleccionados)
+                                                {
+                                                    <tr>
+                                                        <td data-label="Código CIE-10"><strong class="vz-tabular">@diag.Codigo</strong></td>
+                                                        <td data-label="Descripción">@diag.Descripcion</td>
+                                                        <td data-label="Categoría"><span class="badge bg-secondary-subtle">@diag.Categoria</span></td>
+                                                        <td data-label="Acción" class="text-end">
+                                                            <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => QuitarDiagnostico(diag)">
+                                                                <i class="bi bi-trash" aria-hidden="true"></i> Quitar
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <div class="d-flex gap-2 mt-4 flex-wrap">
+                                <button type="submit" class="btn btn-primary" @onclick="() => abrirRecetaTrasGuardar = true" disabled="@guardandoAtencion">
+                                    @if (guardandoAtencion && abrirRecetaTrasGuardar)
+                                    {
+                                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                    }
+                                    <i class="bi bi-check2-circle" aria-hidden="true"></i>@(esModoEdicion ? "Actualizar Atención y Continuar" : "Guardar Atención y Continuar a Receta")
+                                </button>
+
+                                <button type="submit" class="btn btn-outline-primary" @onclick="() => abrirRecetaTrasGuardar = false" disabled="@guardandoAtencion">
+                                    @if (guardandoAtencion && !abrirRecetaTrasGuardar)
+                                    {
+                                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                    }
+                                    <i class="bi bi-save" aria-hidden="true"></i>@(esModoEdicion ? "Guardar Cambios" : "Solo Guardar Atención")
+                                </button>
+                            </div>
+                        </EditForm>
+                    </div>
+                </div>
+            </div>
+
+            @* ================= ACORDEÓN 2: EMITIR RECETA MÉDICA ================= *@
+            <div class="accordion-item">
+                <h2 class="accordion-header" id="headingReceta">
+                    <button type="button"
+                            class="accordion-button @(acordeonRecetaAbierto ? "" : "collapsed") fw-semibold"
+                            aria-expanded="@acordeonRecetaAbierto.ToString().ToLowerInvariant()"
+                            aria-controls="collapseReceta"
+                            @onclick="() => acordeonRecetaAbierto = !acordeonRecetaAbierto">
+                        <i class="bi bi-prescription me-2 text-primary" aria-hidden="true"></i>
+                        <span>2. Emitir Receta Médica</span>
+                        @if (recetaGuardada)
+                        {
+                            <span class="badge bg-success-subtle ms-2">Receta emitida</span>
+                        }
+                        else if (detallesReceta.Any())
+                        {
+                            <span class="badge bg-primary-subtle ms-2 vz-tabular">@detallesReceta.Count medicamento(s)</span>
+                        }
+                    </button>
+                </h2>
+                <div id="collapseReceta"
+                     class="accordion-collapse collapse @(acordeonRecetaAbierto ? "show" : "")"
+                     aria-labelledby="headingReceta">
+                    <div class="accordion-body">
+                        @if (!string.IsNullOrEmpty(mensajeErrorReceta))
+                        {
+                            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                                <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>@mensajeErrorReceta
+                                <button type="button" class="btn-close" aria-label="Cerrar error" @onclick="() => mensajeErrorReceta = null"></button>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(mensajeExitoReceta))
+                        {
+                            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                                <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>@mensajeExitoReceta
+                                <button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => mensajeExitoReceta = null"></button>
+                            </div>
+                        }
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-12">
+                                <label for="recetaAtencionId" class="form-label">Atención Médica Asociada</label>
+                                <input id="recetaAtencionId"
+                                       type="text"
+                                       class="form-control bg-light"
+                                       value="@(idAtencionExistente > 0 ? $"Atención #{idAtencionExistente}" : "Se vinculará automáticamente al guardar la atención")"
+                                       readonly />
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="recetaMedicamento" class="form-label">Medicamento del Catálogo</label>
+                                <select id="recetaMedicamento" class="form-select" @bind="medicamentoTemporalId">
+                                    <option value="0">-- Seleccione un medicamento --</option>
+                                    @if (catalogoMedicamentos != null)
+                                    {
+                                        @foreach (var med in catalogoMedicamentos)
+                                        {
+                                            <option value="@med.IdMedicamento">@med.NombreMedicamento - @med.Presentacion (@med.Concentracion)</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="recetaDosis" class="form-label">Dosis</label>
+                                <input id="recetaDosis" type="text" class="form-control" @bind="dosisTemporal" placeholder="Ej. 1 tableta cada 8 horas" />
+                            </div>
+                            <div class="col-md-4">
+                                <label for="recetaDuracion" class="form-label">Duración</label>
+                                <input id="recetaDuracion" type="text" class="form-control" @bind="duracionTemporal" placeholder="Ej. 5 días" />
+                            </div>
+
+                            <div class="col-12">
+                                <button type="button" class="btn btn-outline-primary btn-sm" @onclick="AgregarDetalleReceta" disabled="@(medicamentoTemporalId == 0)">
+                                    <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Agregar a la receta
+                                </button>
+                                @if (!string.IsNullOrEmpty(mensajeValidacionRecetaTemporal))
+                                {
+                                    <span class="text-danger small ms-2">@mensajeValidacionRecetaTemporal</span>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="table-responsive mb-3">
+                            <table class="table table-striped table-hover align-middle vz-table-mobile-cards">
+                                <thead>
+                                    <tr>
+                                        <th>Medicamento</th>
+                                        <th>Presentación</th>
+                                        <th>Dosis</th>
+                                        <th>Duración</th>
+                                        <th class="text-end">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (!detallesReceta.Any())
+                                    {
+                                        <tr>
+                                            <td colspan="5" class="text-center text-muted py-3">No hay medicamentos agregados a esta receta.</td>
+                                        </tr>
+                                    }
+                                    else
+                                    {
+                                        @foreach (var detalle in detallesReceta)
+                                        {
+                                            <tr>
+                                                <td data-label="Medicamento" class="fw-semibold">@detalle.Medicamento?.NombreMedicamento</td>
+                                                <td data-label="Presentación">@detalle.Medicamento?.Presentacion (@detalle.Medicamento?.Concentracion)</td>
+                                                <td data-label="Dosis">@detalle.Dosis</td>
+                                                <td data-label="Duración">@detalle.Duracion</td>
+                                                <td data-label="Acciones" class="text-end">
+                                                    <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => QuitarDetalleReceta(detalle)">
+                                                        <i class="bi bi-trash" aria-hidden="true"></i> Quitar
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="d-flex gap-2 mt-3 pt-3 border-top flex-wrap">
+                            <button type="button" class="btn btn-primary" @onclick="() => GuardarReceta(true)" disabled="@(!detallesReceta.Any() || guardandoReceta)">
+                                @if (guardandoReceta)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                }
+                                <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Guardar Receta y Continuar a Laboratorio
+                            </button>
+                            <button type="button" class="btn btn-outline-primary" @onclick="() => GuardarReceta(false)" disabled="@(!detallesReceta.Any() || guardandoReceta)">
+                                <i class="bi bi-save me-1" aria-hidden="true"></i>Solo Guardar Receta
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" @onclick="IrAAcordeonLaboratorio">
+                                <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>Omitir e Ir a Laboratorio
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @* ================= ACORDEÓN 3: SOLICITAR ORDEN DE LABORATORIO ================= *@
+            <div class="accordion-item">
+                <h2 class="accordion-header" id="headingLab">
+                    <button type="button"
+                            class="accordion-button @(acordeonLabAbierto ? "" : "collapsed") fw-semibold"
+                            aria-expanded="@acordeonLabAbierto.ToString().ToLowerInvariant()"
+                            aria-controls="collapseLab"
+                            @onclick="() => acordeonLabAbierto = !acordeonLabAbierto">
+                        <i class="bi bi-flask me-2 text-primary" aria-hidden="true"></i>
+                        <span>3. Solicitar Orden de Laboratorio</span>
+                        @if (OrdenesDeAtencionOPaciente.Any())
+                        {
+                            <span class="badge bg-info-subtle ms-2 vz-tabular">@OrdenesDeAtencionOPaciente.Count() orden(es)</span>
+                        }
+                    </button>
+                </h2>
+                <div id="collapseLab"
+                     class="accordion-collapse collapse @(acordeonLabAbierto ? "show" : "")"
+                     aria-labelledby="headingLab">
+                    <div class="accordion-body">
+                        @if (!string.IsNullOrEmpty(mensajeErrorLab))
+                        {
+                            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                                <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>@mensajeErrorLab
+                                <button type="button" class="btn-close" aria-label="Cerrar error" @onclick="() => mensajeErrorLab = null"></button>
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(mensajeExitoLab))
+                        {
+                            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                                <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>@mensajeExitoLab
+                                <button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => mensajeExitoLab = null"></button>
+                            </div>
+                        }
+
+                        <EditForm Model="modeloOrden" OnValidSubmit="GuardarOrdenLaboratorio">
+                            <DataAnnotationsValidator />
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label for="labPaciente" class="form-label">Paciente</label>
+                                    <InputText id="labPaciente" class="form-control" @bind-Value="modeloOrden.Paciente" placeholder="Nombre completo del paciente" readonly="@(citaActual != null)" />
+                                    <ValidationMessage For="@(() => modeloOrden.Paciente)" class="text-danger small" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="labExamen" class="form-label">Examen de Laboratorio</label>
+                                    <select id="labExamen" class="form-select" value="@examenSeleccionadoId" @onchange="OnExamenSeleccionado">
+                                        <option value="0">-- Seleccione un examen de laboratorio --</option>
+                                        @if (catalogoExamenes != null)
+                                        {
+                                            @foreach (var ex in catalogoExamenes)
+                                            {
+                                                <option value="@ex.IdServicio">@ex.Nombre (@ex.Codigo - S/ @ex.PrecioBase.ToString("0.00"))</option>
+                                            }
+                                        }
+                                    </select>
+                                    <ValidationMessage For="@(() => modeloOrden.ExamenLaboratorio)" class="text-danger small" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="labMedico" class="form-label">Médico Solicitante</label>
+                                    <InputText id="labMedico" class="form-control bg-light" @bind-Value="modeloOrden.MedicoSolicitante" placeholder="Nombre del médico tratante" readonly />
+                                    <ValidationMessage For="@(() => modeloOrden.MedicoSolicitante)" class="text-danger small" />
+                                </div>
+                            </div>
+                            <div class="mt-3 d-flex gap-2 flex-wrap">
+                                <button type="submit" class="btn btn-primary" disabled="@guardandoLab">
+                                    @if (guardandoLab)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                    }
+                                    <i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>Emitir Orden de Laboratorio
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm ms-auto" @onclick="CargarOrdenes">
+                                    <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Actualizar Órdenes
+                                </button>
+                            </div>
+                        </EditForm>
+
+                        <div class="mt-4 pt-3 border-top">
+                            <h3 class="h6 fw-bold mb-3">Órdenes de Laboratorio Registradas</h3>
+                            <div class="table-responsive">
+                                <table class="table table-striped table-hover align-middle vz-table-mobile-cards">
+                                    <thead>
+                                        <tr>
+                                            <th>N° Orden</th>
+                                            <th>Fecha</th>
+                                            <th>Paciente</th>
+                                            <th>Examen</th>
+                                            <th>Estado</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @if (listaOrdenes == null)
+                                        {
+                                            <tr>
+                                                <td colspan="5" class="text-center text-muted py-3">
+                                                    <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+                                                    Cargando órdenes...
+                                                </td>
+                                            </tr>
+                                        }
+                                        else if (!OrdenesDeAtencionOPaciente.Any())
+                                        {
+                                            <tr>
+                                                <td colspan="5" class="text-center text-muted py-3">No hay órdenes de laboratorio registradas para esta atención.</td>
+                                            </tr>
+                                        }
+                                        else
+                                        {
+                                            @foreach (var ord in OrdenesDeAtencionOPaciente)
+                                            {
+                                                <tr>
+                                                    <td data-label="N° Orden"><span class="badge bg-secondary-subtle vz-tabular">@(string.IsNullOrWhiteSpace(ord.CodigoOrden) ? $"ORD-{ord.IdOrden:D4}" : ord.CodigoOrden)</span></td>
+                                                    <td data-label="Fecha" class="vz-tabular">@ord.FechaTomaMuestra</td>
+                                                    <td data-label="Paciente" class="fw-semibold">@(ord.Paciente?.NombreCompleto ?? "Paciente")</td>
+                                                    <td data-label="Examen">@(ord.Examen?.Nombre ?? "Examen")</td>
+                                                    <td data-label="Estado">
+                                                        <EstadoBadge Estado="@(ord.EstadoMuestra ?? "PENDIENTE_TOMA")" />
+                                                    </td>
+                                                </tr>
+                                            }
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top flex-wrap">
+            <a href="/medico/atenciones" class="btn btn-outline-primary">
+                <i class="bi bi-journal-check me-1" aria-hidden="true"></i>Finalizar e Ir a Atenciones
+            </a>
+            <a href="/medico/citas-medicas" class="btn btn-outline-secondary">Volver a Citas</a>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalCie10" tabindex="-1" aria-labelledby="modalCie10Label" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 id="modalCie10Label" class="modal-title fw-bold">Catálogo de Diagnósticos CIE-10</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="input-group mb-3">
+                    <input type="text" class="form-control" aria-label="Buscar por código o descripción CIE-10" placeholder="Buscar por código o descripción CIE-10..." @bind="filtroModalCie10" @bind:event="oninput" />
+                    <button class="btn btn-primary" type="button" @onclick="StateHasChanged">Buscar</button>
+                </div>
+                <div class="table-responsive vz-modal-scroll">
+                    <table class="table table-striped table-hover align-middle">
+                        <thead class="sticky-top">
+                            <tr>
+                                <th>Código</th>
+                                <th>Descripción</th>
+                                <th>Categoría</th>
+                                <th class="text-end">Seleccionar</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (catalogoCie10 == null)
+                            {
+                                <tr><td colspan="4" class="p-3"><Skeleton Variant="table" Rows="3" Columns="4" AriaLabel="Cargando catálogo CIE-10..." /></td></tr>
+                            }
+                            else if (!CatalogoFiltrado.Any())
+                            {
+                                <tr><td colspan="4" class="text-center text-muted py-3">No se encontraron diagnósticos</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var diag in CatalogoFiltrado)
+                                {
+                                    <tr>
+                                        <td><strong class="vz-tabular">@diag.Codigo</strong></td>
+                                        <td>@diag.Descripcion</td>
+                                        <td>@diag.Categoria</td>
+                                        <td class="text-end">
+                                            <button type="button" class="btn btn-sm btn-primary"
+                                                    @onclick="() => AgregarDiagnostico(diag)"
+                                                    disabled="@diagnosticosSeleccionados.Any(d => d.Id == diag.Id || d.Codigo == diag.Codigo)">
+                                                @(diagnosticosSeleccionados.Any(d => d.Id == diag.Id || d.Codigo == diag.Codigo) ? "Agregado" : "Seleccionar")
+                                            </button>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Listo</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int? CitaId { get; set; }
+
+    private AtencionMedicaRestService servicioAtencion = new();
+    private CitaMedicaRestService servicioCita = new();
+    private DiagnosticoCie10RestService servicioCie10 = new();
+    private HistoriaClinicaRestService servicioHistoria = new();
+    private TriajeRestService servicioTriaje = new();
+    private RecetaRestService servicioReceta = new();
+    private MedicamentoRestService servicioMedicamento = new();
+    private OrdenLaboratorioRestService servicioOrden = new();
+    private ExamenLaboratorioRestService servicioExamen = new();
+
+    private CitaMedicaDto? citaActual;
+    private List<CitaMedicaDto>? listaCitasPendientes;
+    private string? mensajeErrorServidor;
+    private string? mensajeExito;
+    private bool guardandoAtencion = false;
+    private bool abrirRecetaTrasGuardar = true;
+
+    private bool esModoEdicion = false;
+    private int idAtencionExistente = 0;
+    private AtencionMedicaDto? atencionExistente;
+    private TriajeDto? triajeActual;
+
+    private bool acordeonAtencionAbierto = true;
+    private bool acordeonRecetaAbierto = false;
+    private bool acordeonLabAbierto = false;
+
+    private AtencionMedicaFormModel modelo = new();
+    private List<DiagnosticoCie10Dto>? catalogoCie10;
+    private List<DiagnosticoCie10Dto> diagnosticosSeleccionados = new();
+    private string filtroModalCie10 = "";
+
+    private RecetaFormModel modeloReceta = new();
+    private List<MedicamentoDto> catalogoMedicamentos = new();
+    private List<MedicamentoRecetadoDto> detallesReceta = new();
+    private int medicamentoTemporalId = 0;
+    private string dosisTemporal = "";
+    private string duracionTemporal = "";
+    private string? mensajeValidacionRecetaTemporal;
+    private string? mensajeErrorReceta;
+    private string? mensajeExitoReceta;
+    private bool guardandoReceta = false;
+    private bool recetaGuardada = false;
+
+    private OrdenLaboratorioFormModel modeloOrden = new();
+    private List<ExamenLaboratorioDto> catalogoExamenes = new();
+    private int examenSeleccionadoId = 0;
+    private List<OrdenLaboratorioDto>? listaOrdenes;
+    private string? mensajeErrorLab;
+    private string? mensajeExitoLab;
+    private bool guardandoLab = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var cie10Task = servicioCie10.ListarAsync();
+            var medTask = servicioMedicamento.ListarAsync();
+            var exTask = servicioExamen.ListarAsync();
+            await Task.WhenAll(cie10Task, medTask, exTask);
+
+            catalogoCie10 = cie10Task.Result ?? new List<DiagnosticoCie10Dto>();
+            catalogoMedicamentos = medTask.Result ?? new List<MedicamentoDto>();
+            catalogoExamenes = exTask.Result ?? new List<ExamenLaboratorioDto>();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al cargar catálogos: {ex.Message}");
+            catalogoCie10 ??= new List<DiagnosticoCie10Dto>();
+        }
+
+        if (CitaId.HasValue && CitaId.Value > 0)
+        {
+            await CargarDatosCita(CitaId.Value);
+        }
+        else
+        {
+            try
+            {
+                if (UserSession.PersonaId is int medicoId && medicoId > 0)
+                {
+                    var todasCitas = await servicioCita.ListarAsync();
+                    listaCitasPendientes = todasCitas?
+                        .Where(c => c.Medico?.Id == medicoId && c.EstadoCita != "CANCELADA")
+                        .ToList();
+                }
+                else
+                {
+                    listaCitasPendientes = new List<CitaMedicaDto>();
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al listar citas: {ex.Message}");
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(modeloOrden.MedicoSolicitante) && !string.IsNullOrWhiteSpace(UserSession.NombreCompleto))
+        {
+            modeloOrden.MedicoSolicitante = UserSession.NombreCompleto;
+        }
+
+        await CargarOrdenes();
+    }
+
+    private void ResetearEstado()
+    {
+        esModoEdicion = false;
+        idAtencionExistente = 0;
+        atencionExistente = null;
+        triajeActual = null;
+        diagnosticosSeleccionados = new List<DiagnosticoCie10Dto>();
+        modelo.Analisis = "";
+        modelo.Indicaciones = "";
+        mensajeErrorServidor = null;
+        mensajeExito = null;
+
+        detallesReceta = new List<MedicamentoRecetadoDto>();
+        recetaGuardada = false;
+        mensajeErrorReceta = null;
+        mensajeExitoReceta = null;
+        mensajeValidacionRecetaTemporal = null;
+
+        modeloOrden.ExamenLaboratorio = "";
+        examenSeleccionadoId = 0;
+        mensajeErrorLab = null;
+        mensajeExitoLab = null;
+    }
+
+    private async Task CargarDatosCita(int idCita)
+    {
+        ResetearEstado();
+        modelo.CitaAsociadaId = idCita;
+
+        try
+        {
+            citaActual = await servicioCita.ObtenerPorIdAsync(idCita);
+            if (citaActual?.Paciente != null)
+            {
+                modelo.Paciente = $"{citaActual.Paciente.NombreCompleto} - DNI: {citaActual.Paciente.Dni}".Trim();
+                modeloOrden.Paciente = citaActual.Paciente.NombreCompleto;
+            }
+            if (citaActual?.Medico != null)
+            {
+                modeloOrden.MedicoSolicitante = citaActual.Medico.NombreCompleto;
+            }
+            else if (!string.IsNullOrWhiteSpace(UserSession.NombreCompleto))
+            {
+                modeloOrden.MedicoSolicitante = UserSession.NombreCompleto;
+            }
+
+            try
+            {
+                atencionExistente = await servicioAtencion.ObtenerPorCitaAsync(idCita);
+            }
+            catch
+            {
+                atencionExistente = null;
+            }
+
+            if (atencionExistente != null && atencionExistente.IdAtencion > 0)
+            {
+                esModoEdicion = true;
+                idAtencionExistente = atencionExistente.IdAtencion;
+                modeloReceta.AtencionAsociadaId = idAtencionExistente;
+                modeloOrden.AtencionMedicaId = idAtencionExistente;
+
+                modelo.Analisis = atencionExistente.Analisis ?? "";
+                modelo.Indicaciones = atencionExistente.Indicaciones ?? "";
+                diagnosticosSeleccionados = NormalizarDiagnosticos(atencionExistente.Diagnosticos);
+                triajeActual = await CompletarTriajeAsync(atencionExistente.Triaje);
+
+                if (atencionExistente.Recetas != null && atencionExistente.Recetas.Any())
+                {
+                    recetaGuardada = true;
+                }
+            }
+            else
+            {
+                triajeActual = await ObtenerUltimoTriajeDelPacienteAsync(
+                    citaActual?.Paciente?.Id ?? 0,
+                    citaActual?.Paciente?.Dni);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[RegistrarAtencion] Error al cargar datos de cita/atención: {ex.Message}");
+        }
+    }
+
+    private async Task<TriajeDto?> ObtenerUltimoTriajeDelPacienteAsync(int idPaciente, string? dni)
+    {
+        try
+        {
+            var triajes = await servicioTriaje.ListarAsync();
+            if (triajes == null) return null;
+
+            return triajes
+                .Where(t => t.Paciente != null &&
+                            ((idPaciente > 0 && t.Paciente.Id == idPaciente) ||
+                             (!string.IsNullOrWhiteSpace(dni) && t.Paciente.Dni == dni)))
+                .OrderByDescending(t => ParsearFecha(t.FechaHora))
+                .ThenByDescending(t => t.IdTriaje)
+                .FirstOrDefault();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[RegistrarAtencion] Error al buscar triaje del paciente: {ex.Message}");
+            return null;
+        }
+    }
+
+    private async Task<TriajeDto?> CompletarTriajeAsync(TriajeDto? triaje)
+    {
+        if (triaje == null || triaje.IdTriaje <= 0) return null;
+        if (triaje.PesoKg > 0 && triaje.TallaMetros > 0) return triaje;
+
+        try
+        {
+            return await servicioTriaje.ObtenerPorIdAsync(triaje.IdTriaje) ?? triaje;
+        }
+        catch
+        {
+            return triaje;
+        }
+    }
+
+    private List<DiagnosticoCie10Dto> NormalizarDiagnosticos(IEnumerable<DiagnosticoCie10Dto>? origen)
+    {
+        var resultado = new List<DiagnosticoCie10Dto>();
+        if (origen == null) return resultado;
+
+        foreach (var d in origen)
+        {
+            var enCatalogo = catalogoCie10?.FirstOrDefault(c =>
+                (d.Id > 0 && c.Id == d.Id) ||
+                (!string.IsNullOrWhiteSpace(d.Codigo) && c.Codigo == d.Codigo));
+
+            var final = enCatalogo ?? d;
+            if (!resultado.Any(x => x.Id == final.Id && x.Codigo == final.Codigo))
+                resultado.Add(final);
+        }
+        return resultado;
+    }
+
+    private static DateTime ParsearFecha(string? fecha)
+        => DateTime.TryParse(fecha, out var f) ? f : DateTime.MinValue;
+
+    private async Task OnCitaSeleccionada(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int id) && id > 0)
+        {
+            await CargarDatosCita(id);
+        }
+    }
+
+    private IEnumerable<DiagnosticoCie10Dto> CatalogoFiltrado
+    {
+        get
+        {
+            if (catalogoCie10 == null) return Enumerable.Empty<DiagnosticoCie10Dto>();
+            if (string.IsNullOrWhiteSpace(filtroModalCie10)) return catalogoCie10;
+
+            var keyword = filtroModalCie10.Trim().ToLowerInvariant();
+            return catalogoCie10.Where(d =>
+                (d.Codigo != null && d.Codigo.ToLowerInvariant().Contains(keyword)) ||
+                (d.Descripcion != null && d.Descripcion.ToLowerInvariant().Contains(keyword)) ||
+                (d.Categoria != null && d.Categoria.ToLowerInvariant().Contains(keyword))
+            );
+        }
+    }
+
+    private void AgregarDiagnostico(DiagnosticoCie10Dto diag)
+    {
+        if (!diagnosticosSeleccionados.Any(d => d.Id == diag.Id || d.Codigo == diag.Codigo))
+        {
+            diagnosticosSeleccionados.Add(diag);
+        }
+    }
+
+    private void QuitarDiagnostico(DiagnosticoCie10Dto diag)
+    {
+        diagnosticosSeleccionados.Remove(diag);
+    }
+
+    private async Task<bool> PersistirAtencionAsync()
+    {
+        guardandoAtencion = true;
+        mensajeErrorServidor = null;
+        mensajeExito = null;
+
+        try
+        {
+            if (citaActual == null || citaActual.IdCita <= 0)
+            {
+                mensajeErrorServidor = "Debe seleccionar una cita médica para registrar la atención.";
+                acordeonAtencionAbierto = true;
+                return false;
+            }
+
+            int idCitaFinal = citaActual.IdCita;
+            int idPaciente = citaActual.Paciente?.Id ?? 0;
+
+            if (triajeActual == null || triajeActual.IdTriaje <= 0)
+            {
+                mensajeErrorServidor = "El paciente no tiene un triaje registrado. Debe pasar por enfermería antes de la atención.";
+                acordeonAtencionAbierto = true;
+                return false;
+            }
+            int idTriaje = triajeActual.IdTriaje;
+
+            int idHistoria = atencionExistente?.HistoriaClinica?.IdHistoriaClinica ?? 0;
+            if (idHistoria <= 0 && idPaciente > 0)
+            {
+                try
+                {
+                    var historia = await servicioHistoria.ObtenerPorPacienteAsync(idPaciente);
+                    if (historia != null && historia.IdHistoriaClinica > 0)
+                    {
+                        idHistoria = historia.IdHistoriaClinica;
+                    }
+                    else
+                    {
+                        var todas = await servicioHistoria.ListarAsync();
+                        var enc = todas?.FirstOrDefault(h => h.Paciente?.Id == idPaciente);
+                        if (enc != null && enc.IdHistoriaClinica > 0) idHistoria = enc.IdHistoriaClinica;
+                    }
+                }
+                catch { }
+            }
+            if (idHistoria <= 0)
+            {
+                mensajeErrorServidor = "No se encontró la historia clínica del paciente.";
+                acordeonAtencionAbierto = true;
+                return false;
+            }
+
+            var dto = new AtencionMedicaDto
+            {
+                IdAtencion = idAtencionExistente,
+                Analisis = modelo.Analisis,
+                Indicaciones = modelo.Indicaciones,
+                FechaHora = atencionExistente?.FechaHora ?? DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss"),
+                Completada = true,
+                Diagnosticos = diagnosticosSeleccionados,
+                CitaAsociada = new CitaMedicaDto { IdCita = idCitaFinal },
+                Triaje = new TriajeDto { IdTriaje = idTriaje },
+                HistoriaClinica = new HistoriaClinicaDto { IdHistoriaClinica = idHistoria }
+            };
+
+            if (esModoEdicion && idAtencionExistente > 0)
+            {
+                bool ok = await servicioAtencion.ActualizarAsync(idAtencionExistente, dto);
+                if (!ok)
+                {
+                    mensajeErrorServidor = $"No se pudo actualizar la atención: {servicioAtencion.UltimoError ?? "error en servicio REST"}";
+                    return false;
+                }
+                mensajeExito = "Atención médica actualizada exitosamente.";
+            }
+            else
+            {
+                var creada = await servicioAtencion.InsertarConRespuestaAsync(dto);
+                if (creada == null)
+                {
+                    mensajeErrorServidor = $"No se pudo registrar la atención: {servicioAtencion.UltimoError ?? "error en servicio REST"}";
+                    return false;
+                }
+
+                idAtencionExistente = creada.IdAtencion;
+                if (idAtencionExistente <= 0)
+                {
+                    try { idAtencionExistente = (await servicioAtencion.ObtenerPorCitaAsync(idCitaFinal))?.IdAtencion ?? 0; }
+                    catch { idAtencionExistente = 0; }
+                }
+
+                esModoEdicion = idAtencionExistente > 0;
+                modeloReceta.AtencionAsociadaId = idAtencionExistente;
+                modeloOrden.AtencionMedicaId = idAtencionExistente;
+                mensajeExito = "Atención médica registrada exitosamente.";
+            }
+
+            if (citaActual.EstadoCita != "ATENDIDA")
+            {
+                citaActual.EstadoCita = "ATENDIDA";
+                await servicioCita.ActualizarAsync(citaActual.IdCita, citaActual);
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            mensajeErrorServidor = $"Excepción al guardar: {ex.Message}";
+            return false;
+        }
+        finally
+        {
+            guardandoAtencion = false;
+        }
+    }
+
+    private async Task GuardarAtencion()
+    {
+        bool ok = await PersistirAtencionAsync();
+        if (ok && abrirRecetaTrasGuardar)
+        {
+            acordeonAtencionAbierto = false;
+            acordeonRecetaAbierto = true;
+        }
+    }
+
+    private void AgregarDetalleReceta()
+    {
+        mensajeValidacionRecetaTemporal = null;
+
+        if (medicamentoTemporalId == 0 || string.IsNullOrWhiteSpace(dosisTemporal) || string.IsNullOrWhiteSpace(duracionTemporal))
+        {
+            mensajeValidacionRecetaTemporal = "Seleccione un medicamento e ingrese dosis y duración.";
+            return;
+        }
+
+        var medSeleccionado = catalogoMedicamentos.FirstOrDefault(m => m.IdMedicamento == medicamentoTemporalId);
+        if (medSeleccionado != null)
+        {
+            if (detallesReceta.Any(d => d.Medicamento != null && d.Medicamento.IdMedicamento == medSeleccionado.IdMedicamento))
+            {
+                mensajeValidacionRecetaTemporal = "El medicamento ya está en la receta.";
+                return;
+            }
+
+            detallesReceta.Add(new MedicamentoRecetadoDto
+            {
+                Medicamento = medSeleccionado,
+                Dosis = dosisTemporal,
+                DuracionTratamiento = duracionTemporal
+            });
+
+            medicamentoTemporalId = 0;
+            dosisTemporal = "";
+            duracionTemporal = "";
+        }
+    }
+
+    private void QuitarDetalleReceta(MedicamentoRecetadoDto detalle)
+    {
+        detallesReceta.Remove(detalle);
+    }
+
+    private async Task GuardarReceta(bool continuarALaboratorio)
+    {
+        mensajeErrorReceta = null;
+        mensajeExitoReceta = null;
+
+        if (!detallesReceta.Any())
+        {
+            mensajeErrorReceta = "Agregue al menos un medicamento antes de guardar la receta.";
+            return;
+        }
+
+        if (idAtencionExistente <= 0)
+        {
+            if (string.IsNullOrWhiteSpace(modelo.Analisis) || string.IsNullOrWhiteSpace(modelo.Indicaciones))
+            {
+                mensajeErrorReceta = "Complete el Análisis Clínico y las Indicaciones Médicas en el paso 1 antes de emitir la receta.";
+                acordeonAtencionAbierto = true;
+                return;
+            }
+
+            bool atencionOk = await PersistirAtencionAsync();
+            if (!atencionOk || idAtencionExistente <= 0)
+            {
+                mensajeErrorReceta = "No se pudo registrar la atención médica para asociar la receta.";
+                return;
+            }
+        }
+
+        guardandoReceta = true;
+        try
+        {
+            modeloReceta.AtencionAsociadaId = idAtencionExistente;
+            modeloReceta.Detalles = detallesReceta;
+
+            var dto = new RecetaDto
+            {
+                FechaEmision = DateTime.Today.ToString("yyyy-MM-dd"),
+                Atencion = new AtencionMedicaDto { IdAtencion = idAtencionExistente },
+                Receta = detallesReceta
+            };
+
+            bool ok = await servicioReceta.InsertarAsync(dto);
+            if (ok)
+            {
+                recetaGuardada = true;
+                mensajeExitoReceta = $"Receta emitida correctamente para la atención #{idAtencionExistente}.";
+                if (continuarALaboratorio)
+                {
+                    acordeonRecetaAbierto = false;
+                    acordeonLabAbierto = true;
+                }
+            }
+            else
+            {
+                mensajeErrorReceta = $"Error al guardar receta: {servicioReceta.UltimoError ?? "error en servicio"}";
+            }
+        }
+        catch (Exception ex)
+        {
+            mensajeErrorReceta = $"Error de comunicación: {ex.Message}";
+        }
+        finally
+        {
+            guardandoReceta = false;
+        }
+    }
+
+    private void IrAAcordeonLaboratorio()
+    {
+        acordeonRecetaAbierto = false;
+        acordeonLabAbierto = true;
+    }
+
+    private IEnumerable<OrdenLaboratorioDto> OrdenesDeAtencionOPaciente
+    {
+        get
+        {
+            if (listaOrdenes == null) return Enumerable.Empty<OrdenLaboratorioDto>();
+            if (idAtencionExistente > 0)
+            {
+                return listaOrdenes.Where(o =>
+                    o.AtencionMedica?.IdAtencion == idAtencionExistente ||
+                    (citaActual?.Paciente?.Id > 0 && o.Paciente?.Id == citaActual.Paciente.Id));
+            }
+            if (citaActual?.Paciente?.Id > 0)
+            {
+                return listaOrdenes.Where(o => o.Paciente?.Id == citaActual.Paciente.Id);
+            }
+            return listaOrdenes;
+        }
+    }
+
+    private async Task CargarOrdenes()
+    {
+        try
+        {
+            var todas = await servicioOrden.ListarAsync();
+            listaOrdenes = todas?.OrderByDescending(o => o.IdOrden).ToList() ?? new List<OrdenLaboratorioDto>();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al cargar órdenes de laboratorio: {ex.Message}");
+            listaOrdenes = new List<OrdenLaboratorioDto>();
+        }
+    }
+
+    private void OnExamenSeleccionado(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int id) && id > 0)
+        {
+            examenSeleccionadoId = id;
+            var ex = catalogoExamenes.FirstOrDefault(x => x.IdServicio == id);
+            modeloOrden.ExamenLaboratorio = ex?.Nombre ?? string.Empty;
+        }
+        else
+        {
+            examenSeleccionadoId = 0;
+            modeloOrden.ExamenLaboratorio = string.Empty;
+        }
+    }
+
+    private async Task GuardarOrdenLaboratorio()
+    {
+        mensajeErrorLab = null;
+        mensajeExitoLab = null;
+
+        var examenCatalogo = catalogoExamenes.FirstOrDefault(e => e.IdServicio == examenSeleccionadoId);
+        if (examenCatalogo == null)
+        {
+            mensajeErrorLab = "Seleccione un examen de laboratorio válido del catálogo.";
+            return;
+        }
+
+        if (idAtencionExistente <= 0)
+        {
+            if (string.IsNullOrWhiteSpace(modelo.Analisis) || string.IsNullOrWhiteSpace(modelo.Indicaciones))
+            {
+                mensajeErrorLab = "Complete el Análisis Clínico y las Indicaciones Médicas en el paso 1 antes de emitir la orden.";
+                acordeonAtencionAbierto = true;
+                return;
+            }
+
+            bool atencionOk = await PersistirAtencionAsync();
+            if (!atencionOk || idAtencionExistente <= 0)
+            {
+                mensajeErrorLab = "No se pudo registrar la atención médica para asociar la orden de laboratorio.";
+                return;
+            }
+        }
+
+        guardandoLab = true;
+        try
+        {
+            int idPacienteFinal = citaActual?.Paciente?.Id ?? 0;
+            if (idPacienteFinal <= 0)
+            {
+                mensajeErrorLab = "No se pudo identificar al paciente de la atención.";
+                return;
+            }
+
+            int idMedicoFinal = (citaActual?.Medico?.Id ?? 0) > 0
+                ? citaActual!.Medico!.Id
+                : (UserSession.PersonaId ?? 0);
+            if (idMedicoFinal <= 0)
+            {
+                mensajeErrorLab = "No se pudo identificar al médico solicitante de la sesión actual.";
+                return;
+            }
+
+            var dto = new OrdenLaboratorioDto
+            {
+                CodigoOrden = $"ORD-{DateTime.Now:HHmmss}",
+                Paciente = new PacienteDto { Id = idPacienteFinal },
+                MedicoSolicitante = new MedicoDto { Id = idMedicoFinal },
+                Examen = new ExamenLaboratorioDto { IdServicio = examenCatalogo.IdServicio },
+                EstadoMuestra = EstadoMuestra.PENDIENTE_TOMA.ToString(),
+                FechaTomaMuestra = DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss"),
+                AtencionMedica = new AtencionMedicaDto { IdAtencion = idAtencionExistente }
+            };
+
+            bool ok = await servicioOrden.InsertarAsync(dto);
+            if (ok)
+            {
+                mensajeExitoLab = $"Orden de laboratorio ({modeloOrden.ExamenLaboratorio}) emitida correctamente.";
+                modeloOrden.ExamenLaboratorio = "";
+                examenSeleccionadoId = 0;
+                await CargarOrdenes();
+            }
+            else
+            {
+                mensajeErrorLab = $"Error al emitir la orden: {servicioOrden.UltimoError ?? "error en servicio"}";
+            }
+        }
+        catch (Exception ex)
+        {
+            mensajeErrorLab = $"Excepción al emitir la orden: {ex.Message}";
+        }
+        finally
+        {
+            guardandoLab = false;
+        }
+    }
+}

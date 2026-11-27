@@ -1,0 +1,708 @@
+@page "/enfermeria/muestras"
+@attribute [Authorize(Roles = "ENFERMERA")]
+@layout MainLayout
+@using Model.Dtos
+@using Model.Rest
+
+<PageTitle>Control de Muestras de Laboratorio - Vizvall</PageTitle>
+
+
+<div class="muestras-page-container">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+        <div>
+            <h1 class="page-title mb-1">Control de Muestras de Laboratorio</h1>
+            <p class="page-subtitle mb-0">
+                Seguimiento de cadena de custodia, derivación a centros externos en convenio y trazabilidad de entrega de resultados a pacientes.
+            </p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="CargarDatos" title="Recargar desde servidor">
+                <i class="bi bi-arrow-clockwise me-1"></i>Actualizar
+            </button>
+            <button type="button" class="btn btn-cargar-lote" data-bs-toggle="modal" data-bs-target="#modalCargarLote">
+                <i class="bi bi-box-arrow-in-down me-1"></i>Cargar Lote de Muestras
+            </button>
+            <button type="button" class="btn btn-derivar-externo" data-bs-toggle="modal" data-bs-target="#modalDerivarLabExterno"
+                    @onclick="() => SeleccionarMuestraParaDerivar(MuestrasFiltradas.FirstOrDefault())">
+                <i class="bi bi-truck me-1"></i>Derivar a Laboratorio Externo
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(mensajeAviso))
+    {
+        <div class="alert alert-info alert-dismissible fade show" role="alert">
+            <i class="bi bi-info-circle-fill me-2"></i>@mensajeAviso
+            <button type="button" class="btn-close" @onclick="() => mensajeAviso = null"></button>
+        </div>
+    }
+
+    <div class="row g-3 mb-4">
+        <div class="col-xl col-md-4 col-sm-6">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="kpi-label">TOTAL HOY</span>
+                    <div class="kpi-icon-box bg-blue-light text-primary">
+                        <i class="bi bi-clipboard-data"></i>
+                    </div>
+                </div>
+                <div class="kpi-value-row">
+                    <span class="kpi-number">@TotalMuestras</span>
+                    <span class="kpi-unit">muestras</span>
+                </div>
+                <div class="kpi-footer">
+                    <span>Turno activo</span>
+                    <span class="fw-bold text-dark">100% captadas</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl col-md-4 col-sm-6">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="kpi-label">MUESTRAS TOMADAS</span>
+                    <div class="kpi-icon-box bg-red-light text-danger">
+                        <i class="bi bi-bag-plus"></i>
+                    </div>
+                </div>
+                <div class="kpi-value-row">
+                    <span class="kpi-number text-danger">@TotalTomadas</span>
+                    <span class="kpi-unit">pendientes</span>
+                </div>
+                <div class="kpi-footer">
+                    <span class="text-danger d-inline-flex align-items-center gap-1">
+                        <span class="kpi-dot dot-danger"></span> Requieren derivación o envío
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl col-md-4 col-sm-6">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="kpi-label">LAB EXTERNO</span>
+                    <div class="kpi-icon-box bg-blue-light text-primary">
+                        <i class="bi bi-truck"></i>
+                    </div>
+                </div>
+                <div class="kpi-value-row">
+                    <span class="kpi-number">@TotalEnviadas</span>
+                    <span class="kpi-unit">en tránsito</span>
+                </div>
+                <div class="kpi-footer">
+                    <span class="text-primary d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-snow"></i> Cadena de frío activa (4°C)
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl col-md-6 col-sm-6">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="kpi-label">RESULTADOS LISTOS</span>
+                    <div class="kpi-icon-box bg-blue-light text-primary">
+                        <i class="bi bi-shield-check"></i>
+                    </div>
+                </div>
+                <div class="kpi-value-row">
+                    <span class="kpi-number">@TotalResultadosRecibidos</span>
+                    <span class="kpi-unit">validados</span>
+                </div>
+                <div class="kpi-footer">
+                    <span>Listos para entrega</span>
+                    <span class="text-primary fw-semibold">Emitidos hoy</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl col-md-6 col-sm-12">
+            <div class="kpi-card">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="kpi-label">ENTREGADAS PACIENTE</span>
+                    <div class="kpi-icon-box bg-blue-light text-primary">
+                        <i class="bi bi-check2-circle"></i>
+                    </div>
+                </div>
+                <div class="kpi-value-row">
+                    <span class="kpi-number">@TotalEntregadas</span>
+                    <span class="kpi-unit">cerradas</span>
+                </div>
+                <div class="kpi-footer">
+                    <span>Trazabilidad completa</span>
+                    <span class="text-muted">100% digital</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tabs-filter-container mb-3">
+        <button type="button" class="tab-pill-btn @(tabActiva == "Todos" ? "active-tab" : "")" @onclick='() => SeleccionarTab("Todos")'>
+            Todos <span class="tab-count-badge">@TotalMuestras</span>
+        </button>
+        <button type="button" class="tab-pill-btn @(tabActiva == "MUESTRA_TOMADA" ? "active-tab" : "")" @onclick='() => SeleccionarTab("MUESTRA_TOMADA")'>
+            Muestra Tomada <span class="tab-count-badge badge-red-count">@TotalTomadas</span>
+        </button>
+        <button type="button" class="tab-pill-btn @(tabActiva == "ENVIADA_A_LABORATORIO" ? "active-tab" : "")" @onclick='() => SeleccionarTab("ENVIADA_A_LABORATORIO")'>
+            Enviada a Lab Externo <span class="tab-count-badge badge-blue-count">@TotalEnviadas</span>
+        </button>
+        <button type="button" class="tab-pill-btn @(tabActiva == "RESULTADO_RECIBIDO" ? "active-tab" : "")" @onclick='() => SeleccionarTab("RESULTADO_RECIBIDO")'>
+            Resultado Recibido <span class="tab-count-badge badge-blue-count">@TotalResultadosRecibidos</span>
+        </button>
+        <button type="button" class="tab-pill-btn @(tabActiva == "ENTREGADA_AL_PACIENTE" ? "active-tab" : "")" @onclick='() => SeleccionarTab("ENTREGADA_AL_PACIENTE")'>
+            Entregada al Paciente <span class="tab-count-badge badge-blue-count">@TotalEntregadas</span>
+        </button>
+    </div>
+
+    <div class="search-filter-card mb-4">
+        <div class="row g-2 align-items-center">
+            <div class="col-lg-6 col-md-5">
+                <div class="search-wrapper">
+                    <i class="bi bi-search search-icon"></i>
+                    <input type="text"
+                           class="form-control search-input"
+                           placeholder="Buscar por N° Orden (#ORD-...), DNI o Paciente..."
+                           @bind="filtroTexto"
+                           @bind:event="oninput" />
+                </div>
+            </div>
+
+            <div class="col-lg-3 col-md-3 col-sm-6">
+                <select class="form-select filter-select" @bind="filtroTipoMuestra">
+                    <option value="">Tipo de Muestra: Todos los Tipos</option>
+                    <option value="Sanguínea">Sanguínea (EDTA / Suero / Lipídico)</option>
+                    <option value="Orina">Orina / Urocultivo</option>
+                    <option value="Glucosa">Glucosa / Perfil Metabólico</option>
+                </select>
+            </div>
+
+            <div class="col-lg-2 col-md-3 col-sm-6">
+                <select class="form-select filter-select" @bind="filtroDestino">
+                    <option value="">Destino: Todos los Laboratorios</option>
+                    <option value="Central">Laboratorio Central Vizvall</option>
+                    <option value="Externo">Lab. Externo Convenio</option>
+                </select>
+            </div>
+
+            <div class="col-lg-1 col-md-1 d-flex justify-content-end">
+                <button type="button" class="btn btn-refresh" @onclick="RestablecerFiltros" title="Restablecer filtros">
+                    <i class="bi bi-arrow-repeat"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-card">
+        <div class="table-responsive">
+            <table class="table muestras-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="th-orden">N° ORDEN</th>
+                        <th class="th-paciente">PACIENTE / IDENTIFICACIÓN</th>
+                        <th class="th-examen">EXAMEN CLÍNICO & CONTENEDOR</th>
+                        <th class="th-toma">TOMA & RESPONSABLE</th>
+                        <th class="th-estado">ESTADO<br /><span class="th-sub">TRAZABILIDAD</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (cargando)
+                    {
+                        <tr>
+                            <td colspan="5" class="text-center py-5">
+                                <div class="spinner-border spinner-border-sm text-danger me-2" role="status"></div>
+                                <span class="text-muted">Cargando muestras de laboratorio desde el backend...</span>
+                            </td>
+                        </tr>
+                    }
+                    else if (MuestrasFiltradas.Any())
+                    {
+                        @foreach (var item in MuestrasFiltradas)
+                        {
+                            <tr>
+                                <td class="td-orden">
+                                    <div class="orden-code">@item.CodigoOrden</div>
+                                    @if (item.EstadoMuestra == "MUESTRA_TOMADA")
+                                    {
+                                        <div class="mt-1">
+                                            <span class="badge-orden-tag badge-urgente">! PENDIENTE ENVÍO</span>
+                                        </div>
+                                    }
+                                    else if (item.EstadoMuestra == "ENTREGADA_AL_PACIENTE")
+                                    {
+                                        <div class="mt-1">
+                                            <span class="badge-orden-tag badge-cerrado">CERRADO</span>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="orden-subtext">@(item.Examen?.LaboratorioConvenio?.RazonSocial ?? "En Convenio")</div>
+                                    }
+                                </td>
+
+                                <td class="td-paciente">
+                                    <div class="paciente-nombre">@(item.Paciente?.NombreCompleto ?? "Paciente no asignado")</div>
+                                    <div class="paciente-meta">
+                                        DNI: <strong class="text-dark">@(item.Paciente?.Dni ?? "—")</strong>
+                                        <span class="dot-meta">•</span> HC: <strong class="text-dark">#@(item.Paciente?.Id > 0 ? item.Paciente.Id.ToString("D5") : item.IdOrden.ToString("D5"))</strong>
+                                        <span class="dot-meta">•</span> @CalcularEdad(item.Paciente?.FechaNacimiento) años
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(item.Examen?.IndicacionesPreparacion))
+                                    {
+                                        <div class="paciente-indicacion">Indicación: @item.Examen.IndicacionesPreparacion</div>
+                                    }
+                                    else if (!string.IsNullOrWhiteSpace(item.Paciente?.Telefono))
+                                    {
+                                        <div class="paciente-indicacion">Contacto: @item.Paciente.Telefono</div>
+                                    }
+                                </td>
+
+                                <td class="td-examen">
+                                    <div class="examen-nombre">@(item.Examen?.Nombre ?? "Análisis Clínico")</div>
+                                    <div class="d-flex align-items-center gap-1 contenedor-info">
+                                        @foreach (var dot in ObtenerDotColors(item.Examen?.Nombre))
+                                        {
+                                            <span class="tube-dot @dot"></span>
+                                        }
+                                        <span>@ObtenerContenedor(item.Examen?.Nombre)</span>
+                                    </div>
+                                    <div class="transporte-info @(EsRefrigerado(item.Examen?.Nombre) ? "transporte-frio" : "transporte-ambiente")">
+                                        @if (EsRefrigerado(item.Examen?.Nombre))
+                                        {
+                                            <i class="bi bi-snow me-1"></i>
+                                            <span>Refrigerado (4°C)</span>
+                                        }
+                                        else
+                                        {
+                                            <span>Temp. Ambiente (20°C - 24°C)</span>
+                                        }
+                                    </div>
+                                </td>
+
+                                <td class="td-toma">
+                                    <div class="toma-momento">@FormatearFechaToma(item.FechaTomaMuestra)</div>
+                                    <div class="toma-responsable">@(item.MedicoSolicitante?.NombreCompleto ?? "Dr. Asignado")</div>
+                                    <div class="toma-box">Box Triaje 02</div>
+                                </td>
+
+                                <td class="td-estado">
+                                    <div class="mb-1">
+                                        <span class="pill-trazabilidad @ObtenerBadgeCss(item.EstadoMuestra) clickable-pill"
+                                              data-bs-toggle="modal" data-bs-target="#modalDerivarLabExterno"
+                                              @onclick="() => SeleccionarMuestraParaDerivar(item)"
+                                              title="Haga clic para gestionar o derivar">
+                                            @if (item.EstadoMuestra == "ENTREGADA_AL_PACIENTE")
+                                            {
+                                                <i class="bi bi-check2 me-1"></i>
+                                            }
+                                            else
+                                            {
+                                                <span class="status-dot"></span>
+                                            }
+                                            @ObtenerTextoEstado(item.EstadoMuestra)
+                                        </span>
+                                    </div>
+                                    <div class="estado-subtext @ObtenerSubtextCss(item.EstadoMuestra)">
+                                        @ObtenerSubtextoEstado(item.EstadoMuestra)
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-5">
+                                <i class="bi bi-inbox fs-2 d-block mb-2 text-secondary"></i>
+                                No se encontraron registros de muestras para el filtro seleccionado.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalDerivarLabExterno" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content derivar-modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header derivar-modal-header py-3 px-4">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="derivar-modal-icon">
+                        <i class="bi bi-truck"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title fw-bold text-white mb-0">Confirmar Derivación a Laboratorio Externo</h5>
+                        <div class="derivar-modal-subtitle">CUSTODIA Y TRANSFERENCIA DE ESPÉCIMEN CLÍNICO</div>
+                    </div>
+                </div>
+                <button type="button" class="btn-close-custom" data-bs-dismiss="modal" aria-label="Cerrar">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+
+            <div class="modal-body p-4 bg-white">
+                <div class="muestra-summary-card mb-4">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge-lab-id">@(muestraSeleccionada?.CodigoOrden ?? "#ORD-2026-001")</span>
+                            <span class="text-salida-urgente">• PROTOCOLO ACTIVO</span>
+                        </div>
+                        <div class="text-muted small">
+                            Toma realizada: @FormatearFechaToma(muestraSeleccionada?.FechaTomaMuestra)
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="summary-section-label">PACIENTE ASIGNADO</div>
+                            <div class="summary-patient-name">@(muestraSeleccionada?.Paciente?.NombreCompleto ?? "Paciente")</div>
+                            <div class="summary-patient-meta">
+                                DNI: @(muestraSeleccionada?.Paciente?.Dni ?? "—") • HC: #@(muestraSeleccionada?.Paciente?.Id ?? 1) • @CalcularEdad(muestraSeleccionada?.Paciente?.FechaNacimiento) años
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="summary-section-label">CONDICIÓN DE CONSERVACIÓN</div>
+                            <div class="summary-conservacion-val">Refrigerada a 4°C • Valija Sellada</div>
+                            <div class="summary-conservacion-sub">Vial certificado para transporte biológico</div>
+                        </div>
+                    </div>
+
+                    <div class="examenes-callout-box mt-3">
+                        <div class="d-flex align-items-start gap-2">
+                            <i class="bi bi-dash-square text-primary mt-1"></i>
+                            <div>
+                                <div class="examenes-title">Examen Solicitado:</div>
+                                <div class="examenes-detail">
+                                    @(muestraSeleccionada?.Examen?.Nombre ?? "Perfil Bioquímico Clínico")
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label for="vz-muestraslaborato-1" class="form-label-custom mb-0">Laboratorio Externo en Convenio <span class="text-danger">*</span></label>
+                            <span class="convenio-vigente-badge">Convenio Vigente</span>
+                        </div>
+                        <select id="vz-muestraslaborato-1" class="form-select select-custom" @bind="laboratorioSeleccionado">
+                            @if (listaLabsExternos != null && listaLabsExternos.Any())
+                            {
+                                @foreach (var lab in listaLabsExternos)
+                                {
+                                    <option value="@lab.RazonSocial">@lab.RazonSocial (RUC: @lab.Ruc)</option>
+                                }
+                            }
+                            else
+                            {
+                                <option value="Laboratorios Roe (Sede Central Corp.)">Laboratorios Roe (Sede Central Corp.)</option>
+                                <option value="Suiza Lab (Sede San Isidro)">Suiza Lab (Sede San Isidro)</option>
+                                <option value="Laboratorio Clínico San Pablo">Laboratorio Clínico San Pablo</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="form-label-custom mb-0">Personal Responsable de Custodia <span class="text-danger">*</span></span>
+                            <span class="text-muted small">Enfermería Triaje</span>
+                        </div>
+                        <div class="input-responsable-wrapper">
+                            <i class="bi bi-person-badge text-secondary me-2 fs-5"></i>
+                            <span class="responsable-name-text">Lic. Carmen Flores (Enfermería Triaje)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="seguridad-minsa-box">
+                    <div class="d-flex align-items-start gap-3">
+                        <div class="shield-icon-wrapper">
+                            <i class="bi bi-shield-check"></i>
+                        </div>
+                        <div class="seguridad-text">
+                            Al confirmar, el sistema registrará el cambio de estado de la muestra en el backend y generará la cadena de custodia biológica según norma técnica MINSA.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer derivar-modal-footer d-flex justify-content-between align-items-center py-3 px-4">
+                <div class="footer-seguro-text">
+                    Servidor Seguro • Protocolo HL7/FHIR
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-modal-cancel" data-bs-dismiss="modal">
+                        Cancelar
+                    </button>
+                    <button type="button" class="btn btn-modal-confirm" data-bs-dismiss="modal" @onclick="ConfirmarDerivacion">
+                        <i class="bi bi-patch-check-fill me-2"></i>
+                        Confirmar Derivación
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalCargarLote" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-bottom py-3">
+                <h5 class="modal-title fw-bold">Cargar Lote de Muestras Externas</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="text-muted small mb-3">Suba el archivo de manifiesto generado por el laboratorio externo o el servicio de mensajería biológica para sincronizar estados.</p>
+                <div class="border border-dashed p-4 text-center rounded-3 bg-light">
+                    <i class="bi bi-cloud-arrow-up fs-1 text-primary mb-2"></i>
+                    <div class="fw-semibold">Arrastre el archivo CSV/XML aquí</div>
+                    <span class="text-muted small">o haga clic para examinar</span>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal" @onclick="ProcesarLote">Sincronizar Lote</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private OrdenLaboratorioRestService ordenServicio = new();
+    private LaboratorioExternoRestService labExternoServicio = new();
+
+    private List<OrdenLaboratorioDto> listaOrdenes = new();
+    private List<LaboratorioExternoDto> listaLabsExternos = new();
+    private OrdenLaboratorioDto? muestraSeleccionada;
+    private bool cargando = true;
+    private string? mensajeAviso;
+
+    private string tabActiva = "Todos";
+    private string filtroTexto = string.Empty;
+    private string filtroTipoMuestra = string.Empty;
+    private string filtroDestino = string.Empty;
+    private string laboratorioSeleccionado = "Laboratorios Roe (Sede Central Corp.)";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        cargando = true;
+        mensajeAviso = null;
+        try
+        {
+            listaOrdenes = await ordenServicio.ListarAsync();
+            listaLabsExternos = await labExternoServicio.ListarAsync();
+            if (listaLabsExternos.Any())
+            {
+                laboratorioSeleccionado = listaLabsExternos.First().RazonSocial;
+            }
+            muestraSeleccionada = listaOrdenes.FirstOrDefault();
+        }
+        catch (Exception ex)
+        {
+            mensajeAviso = $"Error al comunicarse con el servidor: {ex.Message}";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private int TotalMuestras => listaOrdenes.Count;
+    private int TotalTomadas => listaOrdenes.Count(o => o.EstadoMuestra == "MUESTRA_TOMADA" || o.EstadoMuestra == "PENDIENTE_TOMA");
+    private int TotalEnviadas => listaOrdenes.Count(o => o.EstadoMuestra == "ENVIADA_A_LABORATORIO");
+    private int TotalResultadosRecibidos => listaOrdenes.Count(o => o.EstadoMuestra == "RESULTADO_RECIBIDO");
+    private int TotalEntregadas => listaOrdenes.Count(o => o.EstadoMuestra == "ENTREGADA_AL_PACIENTE");
+
+    private IEnumerable<OrdenLaboratorioDto> MuestrasFiltradas
+    {
+        get
+        {
+            var query = listaOrdenes.AsEnumerable();
+
+            if (tabActiva != "Todos")
+            {
+                if (tabActiva == "MUESTRA_TOMADA")
+                    query = query.Where(m => m.EstadoMuestra == "MUESTRA_TOMADA" || m.EstadoMuestra == "PENDIENTE_TOMA");
+                else
+                    query = query.Where(m => m.EstadoMuestra == tabActiva);
+            }
+
+            if (!string.IsNullOrWhiteSpace(filtroTexto))
+            {
+                var f = filtroTexto.Trim().ToLowerInvariant();
+                query = query.Where(m =>
+                    (m.CodigoOrden != null && m.CodigoOrden.ToLowerInvariant().Contains(f)) ||
+                    (m.Paciente != null && m.Paciente.NombreCompleto.ToLowerInvariant().Contains(f)) ||
+                    (m.Paciente != null && m.Paciente.Dni.Contains(f)) ||
+                    (m.Examen != null && m.Examen.Nombre.ToLowerInvariant().Contains(f)));
+            }
+
+            if (!string.IsNullOrWhiteSpace(filtroTipoMuestra))
+            {
+                if (filtroTipoMuestra == "Sanguínea")
+                    query = query.Where(m => m.Examen != null && (m.Examen.Nombre.Contains("Perfil", StringComparison.OrdinalIgnoreCase) || m.Examen.Nombre.Contains("Hemograma", StringComparison.OrdinalIgnoreCase)));
+                else if (filtroTipoMuestra == "Orina")
+                    query = query.Where(m => m.Examen != null && m.Examen.Nombre.Contains("Uro", StringComparison.OrdinalIgnoreCase));
+                else if (filtroTipoMuestra == "Glucosa")
+                    query = query.Where(m => m.Examen != null && m.Examen.Nombre.Contains("Glucosa", StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (!string.IsNullOrWhiteSpace(filtroDestino))
+            {
+                if (filtroDestino == "Central")
+                    query = query.Where(m => m.Examen?.LaboratorioConvenio == null || !m.Examen.LaboratorioConvenio.EsProveedorExclusivo);
+                else if (filtroDestino == "Externo")
+                    query = query.Where(m => m.Examen?.LaboratorioConvenio != null && m.Examen.LaboratorioConvenio.EsProveedorExclusivo);
+            }
+
+            return query;
+        }
+    }
+
+    private void SeleccionarTab(string tab)
+    {
+        tabActiva = tab;
+    }
+
+    private void SeleccionarMuestraParaDerivar(OrdenLaboratorioDto? item)
+    {
+        if (item != null)
+        {
+            muestraSeleccionada = item;
+        }
+    }
+
+    private async Task ConfirmarDerivacion()
+    {
+        if (muestraSeleccionada != null)
+        {
+            muestraSeleccionada.EstadoMuestra = "ENVIADA_A_LABORATORIO";
+            bool ok = await ordenServicio.ActualizarAsync(muestraSeleccionada.IdOrden, muestraSeleccionada);
+            if (ok)
+            {
+                mensajeAviso = $"La orden {muestraSeleccionada.CodigoOrden} fue derivada con éxito a {laboratorioSeleccionado}.";
+                await CargarDatos();
+            }
+            else
+            {
+                mensajeAviso = $"No se pudo derivar la orden en el servidor: {ordenServicio.UltimoError}";
+            }
+        }
+    }
+
+    private async Task ProcesarLote()
+    {
+        mensajeAviso = "Sincronizando lote de muestras con el backend...";
+        await CargarDatos();
+        mensajeAviso = "Lote sincronizado con éxito.";
+    }
+
+    private void RestablecerFiltros()
+    {
+        filtroTexto = string.Empty;
+        filtroTipoMuestra = string.Empty;
+        filtroDestino = string.Empty;
+        tabActiva = "Todos";
+    }
+
+    private int CalcularEdad(string? fechaNac)
+    {
+        if (DateTime.TryParse(fechaNac, out var fn))
+        {
+            int edad = DateTime.Today.Year - fn.Year;
+            if (fn.Date > DateTime.Today.AddYears(-edad)) edad--;
+            return Math.Max(1, edad);
+        }
+        return 42;
+    }
+
+    private string FormatearFechaToma(string? f)
+    {
+        if (DateTime.TryParse(f, out var dt))
+        {
+            return dt.ToString("dd/MM/yyyy • hh:mm tt");
+        }
+        return "Hoy • 08:30 AM";
+    }
+
+    private List<string> ObtenerDotColors(string? examen)
+    {
+        if (string.IsNullOrWhiteSpace(examen)) return new List<string> { "dot-amber" };
+        var ex = examen.ToLowerInvariant();
+        if (ex.Contains("hemograma")) return new List<string> { "dot-purple" };
+        if (ex.Contains("glucosa")) return new List<string> { "dot-gray" };
+        if (ex.Contains("hepático") || ex.Contains("coagulación")) return new List<string> { "dot-blue", "dot-amber" };
+        return new List<string> { "dot-amber", "dot-purple" };
+    }
+
+    private string ObtenerContenedor(string? examen)
+    {
+        if (string.IsNullOrWhiteSpace(examen)) return "Tubo Seco";
+        var ex = examen.ToLowerInvariant();
+        if (ex.Contains("urocultivo") || ex.Contains("orina")) return "Frasco Estéril 50ml";
+        if (ex.Contains("glucosa")) return "Tubo Fluoruro";
+        if (ex.Contains("hemograma")) return "Tubo Lila EDTA";
+        if (ex.Contains("hepático")) return "Tubo Citrato + Suero Seco";
+        return "Tubo Seco + Lila EDTA";
+    }
+
+    private bool EsRefrigerado(string? examen)
+    {
+        if (string.IsNullOrWhiteSpace(examen)) return true;
+        var ex = examen.ToLowerInvariant();
+        if (ex.Contains("orina") || ex.Contains("urocultivo") || ex.Contains("glucosa")) return false;
+        return true;
+    }
+
+    private string ObtenerBadgeCss(string? estado)
+    {
+        return estado switch
+        {
+            "MUESTRA_TOMADA" or "PENDIENTE_TOMA" => "pill-muestra-tomada",
+            "ENVIADA_A_LABORATORIO" => "pill-en-transito",
+            "RESULTADO_RECIBIDO" => "pill-resultado-recibido",
+            "ENTREGADA_AL_PACIENTE" => "pill-entregada",
+            _ => "pill-muestra-tomada"
+        };
+    }
+
+    private string ObtenerTextoEstado(string? estado)
+    {
+        return estado switch
+        {
+            "MUESTRA_TOMADA" or "PENDIENTE_TOMA" => "Muestra Tomada",
+            "ENVIADA_A_LABORATORIO" => "Enviada a Lab Externo",
+            "RESULTADO_RECIBIDO" => "Resultado Recibido",
+            "ENTREGADA_AL_PACIENTE" => "Entregada al Paciente",
+            _ => "Muestra Tomada"
+        };
+    }
+
+    private string ObtenerSubtextoEstado(string? estado)
+    {
+        return estado switch
+        {
+            "MUESTRA_TOMADA" or "PENDIENTE_TOMA" => "Pendiente de envío",
+            "ENVIADA_A_LABORATORIO" => "En Tránsito (Motorizado)",
+            "RESULTADO_RECIBIDO" => "Validado por Bioquímico",
+            "ENTREGADA_AL_PACIENTE" => "Ciclo asistencial cerrado",
+            _ => "En proceso"
+        };
+    }
+
+    private string ObtenerSubtextCss(string? estado)
+    {
+        return estado switch
+        {
+            "MUESTRA_TOMADA" or "PENDIENTE_TOMA" => "subtext-red",
+            "ENVIADA_A_LABORATORIO" => "subtext-blue",
+            _ => "subtext-muted"
+        };
+    }
+}

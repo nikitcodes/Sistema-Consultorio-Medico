@@ -1,0 +1,1050 @@
+@page "/enfermeria/triaje/nuevo"
+@attribute [Authorize(Roles = "ENFERMERA")]
+@layout MainLayout
+@inject NavigationManager Navigation
+@inject UserSessionService UserSession
+@using Model.Dtos
+@using Model.Formularios
+@using Model.Rest
+
+<PageTitle>Registro de Signos Vitales y Triaje - Vizvall</PageTitle>
+
+<div class="triaje-container">
+    <div class="header-card mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="header-icon-box">
+                    <i class="bi bi-clipboard2-pulse" aria-hidden="true"></i>
+                </div>
+                <div>
+                    <h1 class="header-title mb-1">Registro de Signos Vitales y Triaje</h1>
+                    <p class="header-subtitle mb-0">
+                        Evaluación primaria de enfermería previa a la interconsulta médica especializada.
+                    </p>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="CargarCitasPendientes" disabled="@cargandoCitas" title="Recargar citas pendientes desde el servidor">
+                    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Actualizar
+                </button>
+                <a href="/enfermeria/triajes" class="btn btn-volver-triajes">
+                    <i class="bi bi-arrow-left" aria-hidden="true"></i>Volver a Triajes
+                </a>
+            </div>
+        </div>
+
+        <div class="audit-status-bar mt-3 pt-3 border-top d-flex align-items-center flex-wrap gap-4">
+            <div class="status-item">
+                <span class="audit-dot dot-green" aria-hidden="true"></span>
+                <span class="fw-semibold">Módulo Clínico Activo</span>
+            </div>
+            <div class="status-item">
+                <span class="audit-dot dot-blue" aria-hidden="true"></span>
+                <span class="fw-semibold">Protocolo:</span> MINSA / Triaje Adulto
+            </div>
+            <div class="status-item">
+                <span class="audit-dot @(CitasPendientes.Any() ? "dot-amber" : "dot-green")" aria-hidden="true"></span>
+                <span class="fw-semibold">Citas pendientes:</span>
+                @if (cargandoCitas)
+                {
+                    <span>Cargando...</span>
+                }
+                else
+                {
+                    <span class="vz-tabular">@CitasPendientes.Count() cita(s)</span>
+                }
+            </div>
+            <div class="status-item ms-lg-auto">
+                <span class="text-danger fw-bold" aria-hidden="true">*</span>
+                <span>Campos obligatorios para completar el triaje</span>
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(mensajeError))
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@mensajeError
+            <button type="button" class="btn-close" @onclick="() => mensajeError = null"></button>
+        </div>
+    }
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-calendar2-check text-secondary fs-5"></i>
+            <h2 class="section-title mb-0">Citas Pendientes de Triaje</h2>
+            @if (cargandoCitas)
+            {
+                <span class="spinner-border spinner-border-sm text-primary" role="status" aria-label="Cargando citas"></span>
+            }
+            else
+            {
+                <span class="count-pill">@CitasPendientes.Count() cita(s)</span>
+            }
+        </div>
+        <div class="d-flex align-items-center gap-3">
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" id="soloHoy" @bind="soloHoy" />
+                <label class="form-check-label switch-label" for="soloHoy">Solo hoy</label>
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(errorCitas))
+    {
+        <div class="alert alert-warning alert-dismissible fade show py-2 small mb-3" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>@errorCitas
+            <button type="button" class="btn-close" aria-label="Cerrar aviso" @onclick="() => errorCitas = null"></button>
+        </div>
+    }
+
+    <div class="table-card mb-4">
+        <div class="table-responsive">
+            <table class="table table-hover citas-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>CITA</th>
+                        <th>PACIENTE &amp; DNI</th>
+                        <th>MÉDICO / ESPECIALIDAD</th>
+                        <th class="text-center">FECHA / HORA</th>
+                        <th class="text-center">ESTADO</th>
+                        <th class="text-center th-accion">ACCIÓN</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (cargandoCitas)
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-4">
+                                <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+                                <span class="text-muted">Cargando citas pendientes desde el servidor...</span>
+                            </td>
+                        </tr>
+                    }
+                    else if (CitasPendientes.Any())
+                    {
+                        @foreach (var cita in CitasPendientes)
+                        {
+                            var estaSeleccionada = citaSeleccionada?.IdCita == cita.IdCita;
+                            <tr class="cita-row-selectable @(estaSeleccionada ? "row-cita-seleccionada" : "")"
+                                @onclick="() => SeleccionarCita(cita)">
+                                <td class="td-codigo">
+                                    <span class="cita-code">@(string.IsNullOrWhiteSpace(cita.CodigoCita) ? $"#{cita.IdCita}" : cita.CodigoCita)</span>
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="patient-avatar-circle @(estaSeleccionada ? "avatar-selected" : "avatar-blue")">
+                                            @ObtenerIniciales(cita.Paciente?.NombreCompleto)
+                                        </div>
+                                        <div>
+                                            <div class="patient-full-name">@(cita.Paciente?.NombreCompleto)</div>
+                                            <div class="patient-sub-meta">DNI: @(cita.Paciente?.Dni ?? "—")</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    @if (cita.Medico != null)
+                                    {
+                                        <div class="medico-name">@cita.Medico.NombreCompleto</div>
+                                        <div class="patient-sub-meta">@(cita.Medico.Especialidad ?? "Medicina General")</div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted fst-italic">—</span>
+                                    }
+                                </td>
+                                <td class="text-center td-fecha">
+                                    <div class="hora-main">@cita.Fecha.ToString("dd/MM/yyyy")</div>
+                                    <div class="hora-ampm">@HoraCorta(cita.HoraCita)</div>
+                                </td>
+                                <td class="text-center">
+                                    <span class="pill-status pill-green">
+                                        <span class="pill-dot"></span> Confirmada
+                                    </span>
+                                </td>
+                                <td class="text-center">
+                                    <button type="button"
+                                            class="btn btn-sm @(estaSeleccionada ? "btn-cita-selected" : "btn-cita-select")"
+                                            @onclick:stopPropagation="true"
+                                            @onclick="() => SeleccionarCita(cita)">
+                                        @if (estaSeleccionada)
+                                        {
+                                            <i class="bi bi-check2 me-1"></i><span>Seleccionada</span>
+                                        }
+                                        else
+                                        {
+                                            <i class="bi bi-cursor me-1"></i><span>Seleccionar</span>
+                                        }
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">
+                                <i class="bi bi-inbox fs-2 d-block mb-2 text-secondary"></i>
+                                No hay citas confirmadas pendientes de triaje@(soloHoy ? " para hoy" : "").
+                                Puede registrar el triaje seleccionando el paciente manualmente abajo.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (citaSeleccionada != null)
+        {
+            <div class="cita-selected-footer d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-check-circle-fill text-success"></i>
+                    <span>
+                        Cita <strong>@(string.IsNullOrWhiteSpace(citaSeleccionada.CodigoCita) ? $"#{citaSeleccionada.IdCita}" : citaSeleccionada.CodigoCita)</strong> seleccionada.
+                        Los campos de <strong>Enfermera</strong> y <strong>Paciente</strong> han sido rellenados automáticamente.
+                    </span>
+                </div>
+                <button type="button" class="btn-cambiar-seleccion" @onclick="LimpiarCitaSeleccionada">
+                    Cambiar selección
+                </button>
+            </div>
+        }
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-activity text-secondary fs-5"></i>
+            <h2 class="section-title mb-0">Evaluación Biométrica y Signos Vitales</h2>
+        </div>
+        <span class="section-subtitle">Unidades estándar hospitalarias</span>
+    </div>
+
+    <div class="row g-4 align-items-start">
+        <div class="col-xl-8 col-lg-7">
+            <div class="main-card p-4">
+                <EditForm Model="modelo" OnValidSubmit="Guardar">
+                    <DataAnnotationsValidator />
+
+                    <div class="patient-section mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label for="selectPacienteTriaje" class="section-label mb-0">Paciente <span class="text-danger">*</span></label>
+                            @if (pacienteSeleccionado != null)
+                            {
+                                <span class="pill-status pill-green">
+                                    <i class="bi bi-check2" aria-hidden="true"></i> Paciente Seleccionado
+                                </span>
+                            }
+                        </div>
+
+                        @if (citaSeleccionada == null)
+                        {
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-5">
+                                    <div class="patient-search-wrapper">
+                                        <i class="bi bi-search search-icon" aria-hidden="true"></i>
+                                        <input type="text"
+                                               id="buscarPacienteTriaje"
+                                               aria-label="Buscar paciente por DNI o nombre"
+                                               class="form-control patient-search-input"
+                                               @bind="filtroBusquedaPaciente"
+                                               @bind:event="oninput"
+                                               placeholder="Buscar por DNI o Nombre..." />
+                                        @if (!string.IsNullOrWhiteSpace(filtroBusquedaPaciente))
+                                        {
+                                            <button type="button" class="btn-clear-patient" @onclick="LimpiarPaciente" title="Limpiar filtro" aria-label="Limpiar filtro">
+                                                <i class="bi bi-x" aria-hidden="true"></i>
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-md-7">
+                                    <select id="selectPacienteTriaje" class="form-select patient-select-input" @onchange="OnPacienteCambiado">
+                                        <option value="0">-- Seleccione el paciente de la lista --</option>
+                                        @if (listaPacientes != null)
+                                        {
+                                            @foreach (var p in PacientesFiltrados)
+                                            {
+                                                <option value="@p.Id" selected="@(pacienteSeleccionado?.Id == p.Id)">
+                                                    @p.NombreCompleto — DNI: @p.Dni
+                                                </option>
+                                            }
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="cita-assigned-callout d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                                <span>
+                                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+                                    Paciente asignado automáticamente desde la cita seleccionada.
+                                </span>
+                                <button type="button" class="btn-cambiar-seleccion" @onclick="LimpiarCitaSeleccionada">
+                                    Cambiar selección
+                                </button>
+                            </div>
+                        }
+
+                        @if (pacienteSeleccionado != null)
+                        {
+                            <div class="patient-card-pill">
+                                <div class="patient-avatar">@ObtenerIniciales(pacienteSeleccionado.NombreCompleto)</div>
+                                <div class="patient-details">
+                                    <div class="patient-name">@pacienteSeleccionado.NombreCompleto</div>
+                                    <div class="patient-meta">
+                                        @CalcularEdad(pacienteSeleccionado.FechaNacimiento) años
+                                        <span class="dot-sep">•</span> HC: #@(pacienteSeleccionado.Id.ToString("D5"))
+                                        <span class="dot-sep">•</span> DNI: @pacienteSeleccionado.Dni
+                                        <span class="dot-sep">•</span> Tel: @(string.IsNullOrWhiteSpace(pacienteSeleccionado.Telefono) ? "—" : pacienteSeleccionado.Telefono)
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="patient-empty-box text-center">
+                                <i class="bi bi-person-exclamation me-1" aria-hidden="true"></i> Seleccione una cita de la lista superior, o busque un paciente manualmente.
+                            </div>
+                        }
+
+                        <div class="row g-2 mt-3 align-items-center">
+                            <div class="col-md-4">
+                                <label for="selectEnfermeraTriaje" class="section-label mb-0">Enfermera Responsable:</label>
+                            </div>
+                            <div class="col-md-8">
+                                @if (citaSeleccionada != null && UserSession.IsAuthenticated && UserSession.PersonaId.HasValue)
+                                {
+                                    <div class="input-responsable-wrapper">
+                                        <i class="bi bi-person-badge text-secondary me-2 fs-5" aria-hidden="true"></i>
+                                        <span class="responsable-name-text">@UserSession.NombreCompleto</span>
+                                        <span class="pill-status pill-green ms-auto">
+                                            <i class="bi bi-check2" aria-hidden="true"></i> Sesión actual
+                                        </span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <select id="selectEnfermeraTriaje" class="form-select enfermera-select" @bind="enfermeraId">
+                                        @if (listaEnfermeras != null && listaEnfermeras.Any())
+                                        {
+                                            @foreach (var enf in listaEnfermeras)
+                                            {
+                                                <option value="@enf.Id">@enf.NombreCompleto (@enf.ColegiaturaCep - Turno @enf.TurnoAsignado)</option>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <option value="43">Lic. Carmen Flores (Triaje)</option>
+                                        }
+                                    </select>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="vitals-section pt-3 border-top">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="bi bi-heart-pulse text-secondary fs-5" aria-hidden="true"></i>
+                                <h3 class="vitals-title mb-0">Signos Vitales y Biometría</h3>
+                            </div>
+                            <span class="vitals-standard-label">Registro en tiempo real</span>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-xl-4 col-md-6">
+                                <div class="vital-card">
+                                    <div class="vital-header">
+                                        <label for="vital-peso" class="vital-name mb-0">PESO <span class="text-danger">*</span></label>
+                                        <span class="vital-badge badge-blue">Balanza #02</span>
+                                    </div>
+                                    <div class="vital-body">
+                                        <input id="vital-peso" type="number" step="0.1" class="vital-input"
+                                               @bind="modelo.Peso" @bind:event="oninput" />
+                                        <span class="vital-unit">kg</span>
+                                    </div>
+                                    <div class="vital-footer">
+                                        <span class="footer-left">Rango habitual: 60 - 85</span>
+                                        <span class="footer-right text-success">
+                                            <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Calibrado
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-xl-4 col-md-6">
+                                <div class="vital-card">
+                                    <div class="vital-header">
+                                        <label for="vital-talla" class="vital-name mb-0">TALLA <span class="text-danger">*</span></label>
+                                        <span class="vital-badge badge-blue">Tallímetro</span>
+                                    </div>
+                                    <div class="vital-body">
+                                        <input id="vital-talla" type="number" step="0.01" class="vital-input"
+                                               @bind="modelo.Talla" @bind:event="oninput" />
+                                        <span class="vital-unit">m</span>
+                                    </div>
+                                    <div class="vital-footer">
+                                        <span class="footer-left">Centímetros: @TallaEnCentimetros cm</span>
+                                        <span class="footer-right">Bipedestación</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-xl-4 col-md-6">
+                                <div class="vital-card @(SistolicaValor >= 140 ? "vital-card-alert" : "")">
+                                    <div class="vital-header">
+                                        <label for="vital-presion" class="vital-name mb-0">P. ARTERIAL <span class="text-danger">*</span></label>
+                                        <span class="vital-badge @(SistolicaValor >= 140 ? "badge-red" : "badge-green")">
+                                            @(SistolicaValor >= 140 ? "Alerta" : "Óptima")
+                                        </span>
+                                    </div>
+                                    <div class="vital-body">
+                                        <input id="vital-presion" type="text" class="vital-input vital-input-text"
+                                               @bind="modelo.PresionArterial" @bind:event="oninput" />
+                                        <span class="vital-unit">mmHg</span>
+                                    </div>
+                                    <div class="vital-footer">
+                                        <span class="footer-left">Sist.: @Sistolica / Diast.: @Diastolica</span>
+                                        <span class="footer-right @(SistolicaValor >= 140 ? "text-danger fw-semibold" : "text-success")">
+                                            @(SistolicaValor >= 140 ? "Hipertensión" : "Normotenso")
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-xl-4 col-md-6">
+                                <div class="vital-card @(modelo.Temperatura >= 38.0m ? "vital-card-alert" : "")">
+                                    <div class="vital-header">
+                                        <label for="vital-temperatura" class="vital-name mb-0">TEMPERATURA <span class="text-danger">*</span></label>
+                                        <span class="vital-badge @(modelo.Temperatura >= 38.0m ? "badge-red" : "badge-green")">
+                                            @(modelo.Temperatura >= 38.0m ? "Fiebre" : "Afebril")
+                                        </span>
+                                    </div>
+                                    <div class="vital-body">
+                                        <input id="vital-temperatura" type="number" step="0.1" class="vital-input"
+                                               @bind="modelo.Temperatura" @bind:event="oninput" />
+                                        <span class="vital-unit">°C</span>
+                                    </div>
+                                    <div class="vital-footer">
+                                        <span class="footer-left">Axilar Digital</span>
+                                        <span class="footer-right">Ref: 36.0° - 37.2°</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-xl-4 col-md-6">
+                                <div class="vital-card @(modelo.FrecuenciaCardiaca > 100 ? "vital-card-alert" : "")">
+                                    <div class="vital-header">
+                                        <label for="vital-fc" class="vital-name mb-0">FREC. CARDÍACA <span class="text-danger">*</span></label>
+                                        <span class="vital-badge @(modelo.FrecuenciaCardiaca > 100 ? "badge-red" : "badge-green")">
+                                            <span class="@(modelo.FrecuenciaCardiaca > 100 ? "badge-dot-red" : "badge-dot-green")" aria-hidden="true"></span>
+                                            @(modelo.FrecuenciaCardiaca > 100 ? "Taquicardia" : "Rítmica")
+                                        </span>
+                                    </div>
+                                    <div class="vital-body">
+                                        <input id="vital-fc" type="number" class="vital-input"
+                                               @bind="modelo.FrecuenciaCardiaca" @bind:event="oninput" />
+                                        <span class="vital-unit">lpm</span>
+                                    </div>
+                                    <div class="vital-footer">
+                                        <span class="footer-left">Pulso Radial</span>
+                                        <span class="footer-right @(modelo.FrecuenciaCardiaca > 100 ? "text-danger fw-semibold" : "text-success")">
+                                            @(modelo.FrecuenciaCardiaca > 100 ? "Taquicardia" : "Normocardia")
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-xl-4 col-md-6">
+                                <div class="vital-card @(saturacionOxigeno.HasValue && saturacionOxigeno < 95 ? "vital-card-alert" : "")">
+                                    <div class="vital-header">
+                                        <label for="vital-spo2" class="vital-name mb-0">
+                                            SATURACIÓN O<sub>2</sub> <span class="text-muted fw-normal optional-label">(OPCIONAL)</span>
+                                        </label>
+                                        <span class="vital-badge @(saturacionOxigeno.HasValue && saturacionOxigeno < 95 ? "badge-red" : "badge-blue")">
+                                            @(saturacionOxigeno.HasValue && saturacionOxigeno < 95 ? "Alerta" : "Adecuada")
+                                        </span>
+                                    </div>
+                                    <div class="vital-body">
+                                        <input id="vital-spo2" type="number" class="vital-input"
+                                               @bind="saturacionOxigeno" @bind:event="oninput" />
+                                        <span class="vital-unit">%</span>
+                                    </div>
+                                    <div class="vital-footer">
+                                        <span class="footer-left">Aire Ambiente FiO2: 21%</span>
+                                        <span class="footer-right">Sin soporte O<sub>2</sub></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-4 pt-3 border-top">
+                        <button type="button" class="btn btn-link btn-reset-defaults" @onclick="RestablecerValores">
+                            <i class="bi bi-arrow-counterclockwise fs-5"></i>
+                            <span>Restablecer campos</span>
+                        </button>
+                        <div class="d-flex align-items-center gap-2">
+                            <a href="/enfermeria/triajes" class="btn btn-custom-cancel">Cancelar</a>
+                            <button type="submit" class="btn btn-custom-save" disabled="@(!FormularioListo || guardando)">
+                                @if (guardando)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                                    <span>Guardando...</span>
+                                }
+                                else if (!FormularioListo)
+                                {
+                                    <i class="bi bi-lock me-1"></i>
+                                    <span>Complete todos los campos</span>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-box-arrow-right me-1"></i>
+                                    <span>Guardar Triaje y Derivar a Médico</span>
+                                }
+                            </button>
+                        </div>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+
+        <div class="col-xl-4 col-lg-5 imc-sticky-col">
+            <div class="imc-card">
+                <div class="imc-header">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="imc-icon-box">
+                            <i class="bi bi-calculator" aria-hidden="true"></i>
+                        </div>
+                        <div>
+                            <div class="imc-header-title">IMC Dinámico</div>
+                            <div class="imc-header-subtitle">Índice de Quetelet (OMS)</div>
+                        </div>
+                    </div>
+                    <span class="badge-tiempo-real">Tiempo Real</span>
+                </div>
+
+                <div class="imc-body">
+                    <div class="imc-calc-label">VALOR CALCULADO ACTUAL</div>
+
+                    <div class="imc-display-value">
+                        <span class="imc-number">@(ImcValor > 0 ? ImcValor.ToString("F1") : "—")</span>
+                        <span class="imc-unit">kg/m²</span>
+                    </div>
+
+                    <div class="d-flex justify-content-center mb-3">
+                        <span class="imc-status-badge @ImcBadgeCss">
+                            <span class="imc-status-dot" aria-hidden="true"></span>
+                            @ImcClasificacion
+                        </span>
+                    </div>
+
+                    <div class="imc-slider-container">
+                        <div class="imc-track">
+                            <div class="imc-fill @ImcFillCss" style="width: @(ImcProgresoPercent)%"></div>
+                        </div>
+                        <div class="imc-scale-markers">
+                            <span class="marker-pos marker-18">18.5</span>
+                            <span class="marker-pos marker-25">25.0</span>
+                            <span class="marker-pos marker-30">30.0</span>
+                            <span class="marker-pos marker-35">35.0</span>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center mt-4 mb-3">
+                        <span class="rangos-title">RANGOS CLÍNICOS OFICIALES</span>
+                        <span class="rangos-subtitle">Criterio Adultos</span>
+                    </div>
+
+                    <div class="rangos-list">
+                        <div class="rango-row @(ImcRangoIndex == 1 ? "active-range" : "")">
+                            <div class="rango-name">
+                                <span class="rango-dot dot-blue"></span> Bajo peso
+                            </div>
+                            <div class="rango-value">&lt; 18.5</div>
+                            <div class="rango-badge badge-deficit">Riesgo deficit</div>
+                        </div>
+
+                        <div class="rango-row @(ImcRangoIndex == 2 ? "active-range" : "")">
+                            <div class="rango-name">
+                                <span class="rango-dot dot-green"></span> Peso Normal
+                            </div>
+                            <div class="rango-value">18.5 – 24.9</div>
+                            <div class="rango-badge badge-normal">Eutrófico</div>
+                        </div>
+
+                        <div class="rango-row @(ImcRangoIndex == 3 ? "active-range" : "")">
+                            <div class="rango-name">
+                                <span class="rango-dot dot-amber"></span> Sobrepeso
+                            </div>
+                            <div class="rango-value">25.0 – 29.9</div>
+                            <div class="rango-badge badge-sobrepeso">Pre-obesidad</div>
+                        </div>
+
+                        <div class="rango-row @(ImcRangoIndex == 4 ? "active-range" : "")">
+                            <div class="rango-name">
+                                <span class="rango-dot dot-orange"></span> Obesidad Grado I
+                            </div>
+                            <div class="rango-value">30.0 – 34.9</div>
+                            <div class="rango-badge badge-obesidad1">Riesgo mod.</div>
+                        </div>
+
+                        <div class="rango-row @(ImcRangoIndex == 5 ? "active-range" : "")">
+                            <div class="rango-name">
+                                <span class="rango-dot dot-red"></span> Obesidad Grado II / III
+                            </div>
+                            <div class="rango-value">≥ 35.0</div>
+                            <div class="rango-badge badge-obesidad2">Riesgo alto</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="recommendation-box mt-3">
+                <div class="d-flex align-items-start gap-2">
+                    <i class="bi bi-info-circle recommendation-icon"></i>
+                    <div>
+                        <div class="recommendation-title">Recomendación de Enfermería:</div>
+                        <div class="recommendation-text">
+                            @RecomendacionTexto
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@if (mostrarPopupTriaje)
+{
+    <div class="vz-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="triajeSuccessTitle">
+        <div class="triaje-success-modal">
+            <button type="button" class="btn-close triaje-success-modal__close" aria-label="Cerrar" @onclick="CerrarPopupTriaje"></button>
+            <div class="triaje-success-modal__icon" aria-hidden="true">
+                <i class="bi bi-check-circle-fill"></i>
+            </div>
+            <h2 id="triajeSuccessTitle" class="triaje-success-modal__title">El triaje se registró correctamente</h2>
+            <p class="triaje-success-modal__desc">
+                Los signos vitales han sido guardados y el paciente quedó listo para la atención médica.
+            </p>
+            <div class="triaje-success-modal__actions">
+                <button type="button" class="btn btn-custom-cancel" @onclick="CerrarPopupTriaje">Continuar registrando</button>
+                <a href="/enfermeria/triajes" class="btn btn-custom-save">Ir a Triajes</a>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private TriajeRestService triajeServicio = new();
+    private PacienteRestService pacienteServicio = new();
+    private PersonalEnfermeriaRestService enfermeraServicio = new();
+    private CitaMedicaRestService citaServicio = new();
+
+    private TriajeFormModel modelo = new()
+    {
+        Peso = 70.0m,
+        Talla = 1.70m,
+        PresionArterial = "120/80",
+        Temperatura = 36.6m,
+        FrecuenciaCardiaca = 75
+    };
+
+    private List<PacienteDto> listaPacientes = new();
+    private List<PersonalEnfermeriaDto> listaEnfermeras = new();
+    private List<CitaMedicaDto> listaCitas = new();
+    private List<TriajeDto> listaTriajes = new();
+
+    private PacienteDto? pacienteSeleccionado;
+    private CitaMedicaDto? citaSeleccionada;
+    private int enfermeraId = 43;
+
+    private string filtroBusquedaPaciente = string.Empty;
+    private int? saturacionOxigeno = 98;
+    private bool guardando = false;
+    private bool cargandoCitas = true;
+    private bool soloHoy = false;
+    private string? errorCitas;
+    private string? mensajeError;
+    private bool mostrarPopupTriaje = false;
+    private void CerrarPopupTriaje() => mostrarPopupTriaje = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var pacTask = pacienteServicio.ListarAsync();
+            var enfTask = enfermeraServicio.ListarAsync();
+            var citasTask = CargarCitasPendientes();
+
+            await Task.WhenAll(pacTask, enfTask, citasTask);
+
+            listaPacientes = pacTask.Result ?? new();
+            listaEnfermeras = enfTask.Result ?? new();
+
+            if (UserSession.IsAuthenticated && UserSession.PersonaId.HasValue)
+            {
+                enfermeraId = UserSession.PersonaId.Value;
+            }
+            else if (listaEnfermeras.Any())
+            {
+                enfermeraId = listaEnfermeras.First().Id;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[RegistrarTriaje] Error inicial: {ex.Message}");
+        }
+    }
+
+    private async Task CargarCitasPendientes()
+    {
+        cargandoCitas = true;
+        errorCitas = null;
+        try
+        {
+            var citasTask = citaServicio.ListarAsync();
+            var triajesTask = triajeServicio.ListarAsync();
+            await Task.WhenAll(citasTask, triajesTask);
+
+            listaCitas = citasTask.Result ?? new();
+            listaTriajes = triajesTask.Result ?? new();
+
+            if (listaCitas.Count == 0 && !string.IsNullOrWhiteSpace(citaServicio.UltimoError))
+                errorCitas = $"No se pudieron cargar las citas ({citaServicio.UltimoError}).";
+            else if (listaTriajes.Count == 0 && !string.IsNullOrWhiteSpace(triajeServicio.UltimoError))
+                errorCitas = $"No se pudieron cargar los triajes ({triajeServicio.UltimoError}); la lista puede incluir citas ya triadas.";
+        }
+        catch (Exception ex)
+        {
+            errorCitas = $"Error al cargar las citas: {ex.Message}";
+        }
+        finally
+        {
+            cargandoCitas = false;
+        }
+    }
+
+    private bool FormularioListo =>
+        pacienteSeleccionado != null &&
+        modelo.Peso.HasValue && modelo.Peso > 0 &&
+        modelo.Talla.HasValue && modelo.Talla > 0 &&
+        !string.IsNullOrWhiteSpace(modelo.PresionArterial) &&
+        modelo.Temperatura.HasValue;
+
+    private static bool EsCitaPorTriar(CitaMedicaDto c) =>
+        string.Equals(c.EstadoCita, nameof(EstadoCita.CONFIRMADA), StringComparison.OrdinalIgnoreCase);
+
+    private bool TieneTriajeEnFecha(CitaMedicaDto c) =>
+        listaTriajes.Any(t => t.Paciente?.Id == c.Paciente?.Id
+                              && DateTime.TryParse(t.FechaHora, out var f)
+                              && f.Date == c.Fecha.Date);
+
+    private IEnumerable<CitaMedicaDto> CitasPendientes =>
+        listaCitas
+            .Where(c => c.Paciente != null && EsCitaPorTriar(c))
+            .Where(c => !soloHoy || c.Fecha.Date == DateTime.Today)
+            .Where(c => !TieneTriajeEnFecha(c))
+            .OrderBy(c => c.Fecha)
+            .ThenBy(c => c.HoraCita);
+
+    private IEnumerable<PacienteDto> PacientesFiltrados
+    {
+        get
+        {
+            if (listaPacientes == null) return Enumerable.Empty<PacienteDto>();
+            if (string.IsNullOrWhiteSpace(filtroBusquedaPaciente)) return listaPacientes;
+            var f = filtroBusquedaPaciente.Trim().ToLowerInvariant();
+            return listaPacientes.Where(p =>
+                p.NombreCompleto.ToLowerInvariant().Contains(f) ||
+                p.Dni.Contains(f));
+        }
+    }
+
+    private void SeleccionarCita(CitaMedicaDto cita)
+    {
+        if (citaSeleccionada?.IdCita == cita.IdCita)
+        {
+            LimpiarCitaSeleccionada();
+            return;
+        }
+
+        citaSeleccionada = cita;
+
+        var pac = cita.Paciente;
+        if (pac != null)
+        {
+            pacienteSeleccionado = listaPacientes.FirstOrDefault(p => p.Id == pac.Id) ?? pac;
+            modelo.Paciente = $"{pacienteSeleccionado.NombreCompleto} — DNI: {pacienteSeleccionado.Dni}";
+            modelo.IdPaciente = pacienteSeleccionado.Id;
+        }
+
+        if (UserSession.IsAuthenticated && UserSession.PersonaId.HasValue)
+        {
+            enfermeraId = UserSession.PersonaId.Value;
+        }
+    }
+
+    private void LimpiarCitaSeleccionada()
+    {
+        citaSeleccionada = null;
+        pacienteSeleccionado = null;
+        modelo.Paciente = string.Empty;
+        modelo.IdPaciente = null;
+        filtroBusquedaPaciente = string.Empty;
+    }
+
+    private void OnPacienteCambiado(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int id) && id > 0)
+        {
+            pacienteSeleccionado = listaPacientes.FirstOrDefault(p => p.Id == id);
+            if (pacienteSeleccionado != null)
+            {
+                modelo.Paciente = $"{pacienteSeleccionado.NombreCompleto} — DNI: {pacienteSeleccionado.Dni}";
+                modelo.IdPaciente = pacienteSeleccionado.Id;
+            }
+        }
+        else
+        {
+            pacienteSeleccionado = null;
+            modelo.Paciente = string.Empty;
+            modelo.IdPaciente = null;
+        }
+    }
+
+    private void LimpiarPaciente()
+    {
+        filtroBusquedaPaciente = string.Empty;
+    }
+
+    private int TallaEnCentimetros => modelo.Talla.HasValue ? (int)Math.Round(modelo.Talla.Value * 100) : 170;
+
+    private int SistolicaValor
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(modelo.PresionArterial) && modelo.PresionArterial.Contains('/'))
+            {
+                var p = modelo.PresionArterial.Split('/')[0].Trim();
+                if (int.TryParse(p, out var s)) return s;
+            }
+            return 120;
+        }
+    }
+
+    private string Sistolica => SistolicaValor.ToString();
+
+    private string Diastolica
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(modelo.PresionArterial) && modelo.PresionArterial.Contains('/'))
+            {
+                var partes = modelo.PresionArterial.Split('/');
+                if (partes.Length > 1) return partes[1].Trim();
+            }
+            return "80";
+        }
+    }
+
+    private decimal ImcValor
+    {
+        get
+        {
+            if (modelo.Peso.HasValue && modelo.Talla.HasValue && modelo.Talla.Value > 0)
+                return modelo.Peso.Value / (modelo.Talla.Value * modelo.Talla.Value);
+            return 24.2m;
+        }
+    }
+
+    private int ImcProgresoPercent
+    {
+        get
+        {
+            decimal imc = ImcValor;
+            if (imc <= 0) return 0;
+            if (imc <= 18.5m) return (int)Math.Round((imc / 18.5m) * 22m);
+            if (imc <= 25.0m) return (int)Math.Round(22m + ((imc - 18.5m) / 6.5m) * 27m);
+            if (imc <= 30.0m) return (int)Math.Round(49m + ((imc - 25.0m) / 5.0m) * 25m);
+            if (imc <= 35.0m) return (int)Math.Round(74m + ((imc - 30.0m) / 5.0m) * 21m);
+            return Math.Min(100, (int)Math.Round(95m + ((imc - 35.0m) / 10.0m) * 5m));
+        }
+    }
+
+    private int ImcRangoIndex
+    {
+        get
+        {
+            decimal imc = ImcValor;
+            if (imc < 18.5m) return 1;
+            if (imc < 25.0m) return 2;
+            if (imc < 30.0m) return 3;
+            if (imc < 35.0m) return 4;
+            return 5;
+        }
+    }
+
+    private string ImcClasificacion
+    {
+        get
+        {
+            decimal imc = ImcValor;
+            if (imc < 18.5m) return "Bajo Peso";
+            if (imc < 25.0m) return "Peso Normal";
+            if (imc < 30.0m) return "Sobrepeso Leve";
+            if (imc < 35.0m) return "Obesidad Grado I";
+            return "Obesidad Grado II / III";
+        }
+    }
+
+    private string ImcBadgeCss =>
+        ImcRangoIndex switch
+        {
+            1 => "status-badge-bajo",
+            2 => "status-badge-normal",
+            3 => "status-badge-sobrepeso",
+            4 or 5 => "status-badge-obesidad",
+            _ => "status-badge-sobrepeso"
+        };
+
+    private string ImcFillCss =>
+        ImcRangoIndex switch
+        {
+            1 => "imc-fill-bajo",
+            2 => "imc-fill-normal",
+            3 => "imc-fill-sobrepeso",
+            4 => "imc-fill-obesidad1",
+            _ => "imc-fill-obesidad2"
+        };
+
+    private string RecomendacionTexto =>
+        ImcRangoIndex switch
+        {
+            1 => "El paciente se sitúa en Bajo Peso. Se sugiere interconsulta nutricional para evaluación calórico-proteica.",
+            2 => "El paciente se sitúa en Peso Eutrófico normal. Mantener pautas generales de alimentación balanceada y actividad física.",
+            3 => "El paciente se sitúa en Sobrepeso Inicial. Se sugiere adjuntar recomendación de evaluación nutricional preventiva al médico tratante.",
+            4 => "El paciente presenta Obesidad Grado I. Se recomienda valoración metabólica completa y derivación a endocrinología/nutrición.",
+            _ => "El paciente presenta Obesidad Severa. Se recomienda plan de intervención multidisciplinario prioritario."
+        };
+
+    private static string HoraCorta(string? hora) =>
+        string.IsNullOrWhiteSpace(hora) ? "—" : (hora.Length >= 5 ? hora[..5] : hora);
+
+    private string ObtenerIniciales(string? nombre)
+    {
+        if (string.IsNullOrWhiteSpace(nombre)) return "PX";
+        var partes = nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (partes.Length == 1) return partes[0][..1].ToUpperInvariant();
+        return $"{partes[0][0]}{partes[1][0]}".ToUpperInvariant();
+    }
+
+    private int CalcularEdad(string? fechaNac)
+    {
+        if (DateTime.TryParse(fechaNac, out var fn))
+        {
+            int edad = DateTime.Today.Year - fn.Year;
+            if (fn.Date > DateTime.Today.AddYears(-edad)) edad--;
+            return Math.Max(1, edad);
+        }
+        return 42;
+    }
+
+    private void RestablecerValores()
+    {
+        modelo.Peso = 70.0m;
+        modelo.Talla = 1.70m;
+        modelo.PresionArterial = "120/80";
+        modelo.Temperatura = 36.6m;
+        modelo.FrecuenciaCardiaca = 75;
+        saturacionOxigeno = 98;
+    }
+
+    private async Task Guardar()
+    {
+        mensajeError = null;
+
+        if (pacienteSeleccionado == null)
+        {
+            mensajeError = "Debe seleccionar un paciente (desde la lista de citas pendientes o el buscador manual).";
+            return;
+        }
+
+        if (!modelo.Peso.HasValue || modelo.Peso <= 0)
+        {
+            mensajeError = "El peso es obligatorio y debe ser mayor a 0 kg.";
+            return;
+        }
+
+        if (!modelo.Talla.HasValue || modelo.Talla <= 0)
+        {
+            mensajeError = "La talla es obligatoria y debe ser mayor a 0 m.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(modelo.PresionArterial))
+        {
+            mensajeError = "La presión arterial es obligatoria (ej: 120/80).";
+            return;
+        }
+
+        int idEnfermera = (UserSession.IsAuthenticated && UserSession.PersonaId.HasValue)
+            ? UserSession.PersonaId.Value
+            : (enfermeraId > 0 ? enfermeraId : 43);
+
+        guardando = true;
+        try
+        {
+            var dto = new TriajeDto
+            {
+                PesoKg = (double)modelo.Peso.Value,
+                TallaMetros = (double)modelo.Talla.Value,
+                PresionArterial = modelo.PresionArterial,
+                TemperaturaCelsius = (double)(modelo.Temperatura ?? 36.5m),
+                FrecuenciaCardiacaLpm = modelo.FrecuenciaCardiaca ?? 75,
+                FechaHora = DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss"),
+                EnfermeroResponsable = new PersonalEnfermeriaDto { Id = idEnfermera },
+                Paciente = new PacienteDto { Id = pacienteSeleccionado.Id },
+                SaturacionOxigeno = saturacionOxigeno,
+                Derivacion = (SistolicaValor >= 140) ? "Cardiología"
+                    : ((modelo.Temperatura >= 38.0m) ? "Tópico" : "Med. General 01")
+            };
+
+            bool ok = await triajeServicio.InsertarAsync(dto);
+            if (ok)
+            {
+                if (citaSeleccionada != null)
+                {
+                    citaSeleccionada.EstadoCita = nameof(EstadoCita.TRIAJE_REALIZADO);
+                    bool citaActualizada = await citaServicio.ActualizarAsync(citaSeleccionada.IdCita, citaSeleccionada);
+                    if (!citaActualizada)
+                    {
+                        var detalleError = !string.IsNullOrWhiteSpace(citaServicio.UltimoError)
+                            ? citaServicio.UltimoError
+                            : "el servidor rechazó el nuevo estado";
+                        mensajeError = $"El triaje se registró correctamente, pero no se pudo actualizar el estado de la cita a TRIAJE_REALIZADO ({detalleError}).";
+                        LimpiarCitaSeleccionada();
+                        await CargarCitasPendientes();
+                        return;
+                    }
+                }
+
+                mostrarPopupTriaje = true;
+            }
+            else
+            {
+                mensajeError = !string.IsNullOrWhiteSpace(triajeServicio.UltimoError)
+                    ? $"Error del backend: {triajeServicio.UltimoError}"
+                    : "No se pudo registrar el triaje en el backend.";
+            }
+        }
+        catch (Exception ex)
+        {
+            mensajeError = $"Error de comunicación con el servicio: {ex.Message}";
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+}

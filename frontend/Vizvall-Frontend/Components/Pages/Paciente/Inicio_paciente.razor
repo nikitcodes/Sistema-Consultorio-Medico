@@ -1,0 +1,325 @@
+﻿@page "/paciente/inicio_paciente"
+@attribute [Authorize(Roles = "PACIENTE")]
+@inject UserSessionService UserSession
+@layout MainLayout
+@using System.Globalization
+
+<PageTitle>Inicio - Vizvall Paciente</PageTitle>
+
+@if (cargando)
+{
+    <div class="d-flex flex-column gap-4">
+        <Skeleton Variant="hero" AriaLabel="Cargando información del paciente..." />
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <Skeleton Variant="card" Rows="4" AriaLabel="Cargando próxima cita..." />
+            </div>
+            <div class="col-lg-4">
+                <Skeleton Variant="card" Rows="3" AriaLabel="Cargando recomendaciones..." />
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="mb-4">
+        <div class="vz-hero-banner d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="vz-hero-banner__icon" aria-hidden="true">
+                    <i class="bi bi-calendar-plus"></i>
+                </div>
+                <div>
+                    <h1 class="h4 fw-bold mb-1">Reservar nueva cita médica</h1>
+                    <p class="vz-hero-banner__sub">
+                        Elige el horario y médico a tu gusto.
+                    </p>
+                </div>
+            </div>
+
+            <a href="/paciente/reservar_cita"
+               class="btn btn-hero-light px-4 align-self-md-center">
+                Comenzar reserva <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+            </a>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+
+            @if (proximaCita is null ||
+                (!string.Equals(proximaCita.EstadoCita, "CONFIRMADA", StringComparison.OrdinalIgnoreCase) &&
+                 !string.Equals(proximaCita.EstadoCita, "TRIAJE_REALIZADO", StringComparison.OrdinalIgnoreCase)))
+            {
+                <div class="h-100 d-flex flex-column justify-content-center">
+                    <EmptyState Icon="bi-calendar2-check"
+                                Title="No tienes citas confirmadas próximas."
+                                Description="Cuando tengas una cita confirmada, aparecerá aquí.">
+                        <Actions>
+                            <a href="/paciente/reservar_cita" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-calendar-plus" aria-hidden="true"></i>Reservar una cita
+                            </a>
+                        </Actions>
+                    </EmptyState>
+                </div>
+            }
+            else
+            {
+                var medicoNombre = proximaCita.Medico?.NombreCompleto ?? "Médico Asignado";
+                var especialidad = proximaCita.Medico?.Especialidad ?? "Medicina General";
+                var servicio = proximaCita.ServicioMedico?.Nombre ?? "Consulta Médica";
+                var fecha = DateOnly.TryParse(proximaCita.FechaCita, out var f) ? f : DateOnly.FromDateTime(DateTime.Now);
+                var hora = TimeOnly.TryParse(proximaCita.HoraCita, out var h) ? h : new TimeOnly(9, 0);
+                var montoTotal = (decimal)(proximaCita.Pago?.MontoTotal ?? proximaCita.ServicioMedico?.PrecioBase ?? 0.0);
+                var montoPagado = (decimal)(proximaCita.Pago?.MontoReserva ?? (double)montoTotal);
+                var saldo = Math.Max(0m, montoTotal - montoPagado);
+
+
+                <div class="card h-100">
+                    <div class="card-body p-4 d-flex flex-column gap-3">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <span class="fw-semibold text-body-secondary">Tu próxima cita</span>
+                            @if (string.Equals(proximaCita.EstadoCita, "TRIAJE_REALIZADO", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <EstadoBadge Estado="TRIAJE_REALIZADO" />
+                            }
+                            else
+                            {
+                                <EstadoBadge Estado="CONFIRMADA" />
+                            }
+                        </div>
+
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="vz-avatar vz-avatar--lg" aria-hidden="true">
+                                @Iniciales(medicoNombre)
+                            </div>
+                            <div class="vz-min-w-0">
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                    <span class="badge bg-secondary-subtle">@especialidad</span>
+                                </div>
+                                <h2 class="h4 fw-bold mb-1">Dr(a). @medicoNombre</h2>
+                                <p class="mb-0 text-body-secondary">
+                                    @servicio
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="rounded-3 bg-body-tertiary p-3 d-flex align-items-center gap-3">
+                            <i class="bi bi-calendar-event fs-2 text-primary" aria-hidden="true"></i>
+                            <div>
+                                <div class="small text-body-secondary">Fecha y hora</div>
+                                <div class="fs-5 fw-bold vz-tabular">@FechaCorta(fecha) @hora.ToString("hh:mm tt", CultureInfo.InvariantCulture)</div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-2 small text-body-secondary">
+                            <i class="bi bi-info-circle text-primary flex-shrink-0" aria-hidden="true"></i>
+                            <span>@(string.IsNullOrWhiteSpace(proximaCita.Observaciones) ? "Recuerda traer tu documento de identidad." : proximaCita.Observaciones)</span>
+                        </div>
+
+                        @if (saldo > 0)
+                        {
+                            <div class="d-flex justify-content-between align-items-center rounded-3 border px-3 py-2 vz-tabular">
+                                <span class="text-body-secondary">Saldo pendiente (total: S/ @montoTotal.ToString("N2"))</span>
+                                <span class="fw-bold">S/ @saldo.ToString("N2")</span>
+                            </div>
+                        }
+
+                        <div class="d-flex flex-wrap justify-content-end gap-2 mt-auto pt-2">
+                            <a href="/paciente/citas_paciente" class="btn btn-outline-primary px-4">
+                                <i class="bi bi-calendar-check" aria-hidden="true"></i>Ver citas
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <aside class="col-lg-4">
+                <button type="button"
+                        class="card catalogo-interactivo text-start w-100 mb-3 @(mostrarCatalogo ? "catalogo-activo" : "")"
+                        @onclick="AbrirCatalogo"
+                        aria-haspopup="dialog">
+                    <div class="card-body d-flex align-items-center gap-3 p-3 w-100">
+                        <div class="vz-icon-tile" aria-hidden="true">
+                            <i class="bi bi-card-checklist"></i>
+                        </div>
+                        <div class="vz-min-w-0">
+                            <div class="fw-bold">Catálogo de servicios</div>
+                            <div class="small text-body-secondary">Consulta acerca de las especialidades que ofrecemos</div>
+                        </div>
+                        <i class="bi bi-chevron-right ms-auto" aria-hidden="true"></i>
+                    </div>
+                </button>
+
+                <div class="card">
+                    <div class="card-body p-4">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <i class="bi bi-shield-plus fs-4 text-primary" aria-hidden="true"></i>
+                            <h2 class="h5 fw-bold mb-0">Antes de tu cita</h2>
+                        </div>
+
+                        <div class="rounded-3 bg-warning-subtle p-3">
+                            <div class="fw-bold mb-1">
+                                Llega 15 minutos antes
+                            </div>
+                            <p class="small mb-0">
+                                Llega temprano para evitar retrasos. Pasarás por triaje como chequeo rápido en el módulo de triaje.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    <section>
+        <h2 class="h5 fw-bold mb-3">Accesos</h2>
+        <div class="row g-3">
+            @foreach (var a in accesos)
+            {
+                <div class="col-md-6 col-lg-4">
+                    <a href="@a.Href" class="vz-quick-link-card">
+                        <div class="vz-icon-tile" aria-hidden="true">
+                            <i class="bi @a.Icono"></i>
+                        </div>
+                        <div class="vz-min-w-0">
+                            <div class="fw-bold">@a.Titulo</div>
+                            <div class="small text-body-secondary">@a.Descripcion</div>
+                        </div>
+                    </a>
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@if (mostrarCatalogo)
+{
+    <div class="catalogo-fondo" @onclick="CerrarCatalogo">
+        <section class="catalogo-ventana rounded-4 p-4"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="tituloCatalogo"
+                 @onclick:stopPropagation="true">
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 id="tituloCatalogo" class="h5 fw-bold mb-0">
+                    Especialidades Disponibles
+                </h2>
+                <button type="button"
+                        class="btn-close"
+                        aria-label="Cerrar"
+                        @onclick="CerrarCatalogo">
+                </button>
+            </div>
+
+            <ul class="list-group list-group-flush mb-3">
+                @if (especialidadesCatalogo.Count == 0)
+                {
+                    <li class="list-group-item bg-transparent text-muted">Cargando especialidades...</li>
+                }
+                else
+                {
+                    @foreach (var especialidad in especialidadesCatalogo)
+                    {
+                        <li class="list-group-item bg-transparent">@especialidad</li>
+                    }
+                }
+            </ul>
+
+            <div class="text-end">
+                <button type="button"
+                        class="btn btn-primary"
+                        @onclick="CerrarCatalogo">
+                    Cerrar
+                </button>
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    private static readonly CultureInfo Es = new("es-PE");
+
+    private PacienteRestService pacienteServicio = new();
+    private CitaMedicaRestService citaServicio = new();
+    private EspecialidadRestService especialidadServicio = new();
+
+    private int PacienteIdPorDefecto => UserSession.PersonaId ?? 0;
+
+    private PacienteDto? paciente;
+    private CitaMedicaDto? proximaCita;
+    private bool cargando = true;
+    private bool mostrarCatalogo;
+    private List<string> especialidadesCatalogo = new();
+
+    private readonly (string Href, string Icono, string Titulo, string Descripcion)[] accesos =
+    {
+        ("/paciente/historiaclinica_paciente",
+         "bi-journal-medical",
+         "Historia clínica",
+         "Tus atenciones y diagnósticos anteriores."),
+
+        ("/paciente/resultados",
+         "bi-droplet",
+         "Laboratorio",
+         "Consulta tus resultados de laboratorio.")
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        cargando = true;
+        try
+        {
+            paciente = await pacienteServicio.ObtenerPorIdAsync(PacienteIdPorDefecto);
+
+            int idPac = paciente?.Id ?? PacienteIdPorDefecto;
+            proximaCita = await citaServicio.ObtenerProximaConfirmadaAsync(idPac);
+
+            var espList = await especialidadServicio.ListarAsync();
+            if (espList != null && espList.Any())
+            {
+                especialidadesCatalogo = espList.Select(FormatearEspecialidad).Distinct().ToList();
+            }
+            else
+            {
+                especialidadesCatalogo = Enum.GetValues<TipoEspecialidad>()
+                    .Select(e => FormatearEspecialidad(e.ToString()))
+                    .ToList();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Inicio_paciente] Error al cargar datos: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private void AbrirCatalogo() => mostrarCatalogo = true;
+    private void CerrarCatalogo() => mostrarCatalogo = false;
+
+    private static string FormatearEspecialidad(string e) => e.Replace("_", " ") switch
+    {
+        "MEDICINA GENERAL" => "Medicina General",
+        "CIRUGIA CARDIOVASCULAR" => "Cardiología ",
+        "GINECOLOGIA" => "Ginecología",
+        "TRAUMATOLOGIA" => "Traumatología",
+        "OFTALMOLOGIA" => "Oftalmología",
+        "NUTRICION" => "Nutrición",
+        "UROLOGIA" => "Urología",
+        "MEDICINA INTERNA" => "Medicina Interna",
+        _ => CultureInfo.CurrentCulture.TextInfo.ToTitleCase(e.ToLowerInvariant().Replace("_", " "))
+    };
+
+    private static string Mayus(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s[1..];
+    private static string FechaLarga(DateOnly d) => Mayus(d.ToString("dddd, dd 'de' MMMM 'de' yyyy", Es));
+    private static string FechaCorta(DateOnly d) => Mayus(d.ToString("dddd dd 'de' MMM", Es));
+    private static string Iniciales(string nombre) =>
+        string.Concat(nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpper(p[0])));
+}

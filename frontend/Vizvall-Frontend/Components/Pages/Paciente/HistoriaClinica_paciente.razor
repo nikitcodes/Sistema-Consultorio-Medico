@@ -1,0 +1,384 @@
+﻿@page "/paciente/historiaclinica_paciente"
+@attribute [Authorize(Roles = "PACIENTE")]
+@inject UserSessionService UserSession
+@layout MainLayout
+@using System.Globalization
+@using Vizvall_Frontend.Components.Pages.Paciente
+@using static Vizvall_Frontend.Components.Pages.Paciente.DetalleAtencion_popUp_paciente
+
+<PageTitle>Historia Clínica</PageTitle>
+
+<div class="flex flex-col w-full gap-space-lg">
+
+    @* ===== Header del expediente ===== *@
+    <div class="hc-encabezado">
+        <div class="hc-informacion">
+            <h1 class="hc-titulo">
+                Historia Clínica
+            </h1>
+
+            <p class="hc-paciente">
+                <i class="bi bi-person" aria-hidden="true"></i>
+                <span>Paciente: <strong>@nombrePaciente</strong></span>
+            </p>
+        </div>
+    </div>
+
+    @* ===== Búsqueda y filtros ===== *@
+    <div class="hc-filtros">
+        <div class="hc-buscador">
+            <i class="bi bi-search" aria-hidden="true"></i>
+
+            <input type="text"
+                   placeholder="Buscar por médico, diagnóstico o resumen..."
+                   aria-label="Buscar en la historia clínica"
+                   @bind="textoBusqueda"
+                   @bind:event="oninput"
+                   @bind:after="ReiniciarPagina" />
+
+            @if (!string.IsNullOrWhiteSpace(textoBusqueda))
+            {
+                <button type="button"
+                        aria-label="Limpiar búsqueda"
+                        @onclick="LimpiarBusqueda">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            }
+        </div>
+
+        <div class="hc-especialidad">
+            <i class="bi bi-filter" aria-hidden="true"></i>
+
+            <select aria-label="Filtrar por especialidad"
+                    @bind="especialidadSel"
+                   
+                    @bind:after="ReiniciarPagina">
+
+                @foreach (var e in especialidades)
+                {
+                    <option value="@e.Clave">@e.Texto</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    @* ===== Tabla de atenciones ===== *@
+    <div class="bg-surface-container-lowest rounded-2xl shadow-sm overflow-hidden flex flex-col">
+
+        <div class="hc-tabla-contenedor">
+            <table class="hc-tabla">
+                <thead>
+                    <tr>
+                        <th>Código de atención</th>
+                        <th>Fecha y hora</th>
+                        <th>Médico y especialidad</th>
+                        <th>Estado</th>
+                        <th class="hc-accion">Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @if (cargando)
+                    {
+                        <tr>
+                            <td colspan="5" class="text-center py-4">
+                                <div class="spinner-border text-danger spinner-border-sm me-2" role="status"></div>
+                                <span>Cargando historia clínica y atenciones...</span>
+                            </td>
+                        </tr>
+                    }
+                    else if (!AtencionesPaginadas.Any())
+                    {
+                        <tr>
+                            <td colspan="5" class="hc-sin-atenciones">
+                                No se encontraron atenciones con los filtros seleccionados.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var a in AtencionesPaginadas)
+                        {
+                            var medico = a.CitaAsociada?.Medico?.NombreCompleto ?? "Dr(a). Médico Asignado";
+                            var esp = a.CitaAsociada?.Medico?.Especialidad ?? "Medicina General";
+                            var fechaStr = DateTime.TryParse(a.FechaHora, out var dt) ? dt.ToString("dd/MM/yyyy") : (a.FechaHora ?? "—");
+                            var horaStr = DateTime.TryParse(a.FechaHora, out var dtH) ? dtH.ToString("hh:mm tt") : "";
+
+                            <tr>
+                                <td>
+                                    <span class="hc-dato-principal">AT-@a.IdAtencion.ToString("D3")</span>
+                                </td>
+
+                                <td>
+                                    <div class="hc-dato-principal">@fechaStr</div>
+                                    <div class="hc-dato-secundario">@horaStr</div>
+                                </td>
+
+                                <td>
+                                    <div class="hc-dato-principal">Dr(a). @medico</div>
+                                    <div class="hc-medico-especialidad">
+                                        @esp
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <span class="hc-estado-atencion @(a.Completada ? "hc-atendida" : "")">
+                                        @(a.Completada ? "ATENDIDA" : "EN CURSO")
+                                    </span>
+                                </td>
+
+                                <td class="hc-accion">
+                                    <button type="button"
+                                            class="hc-boton-detalle"
+                                            @onclick="() => VerDocumento(a)">
+                                        Detalle
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @* Paginación *@
+        @if (!cargando && totalRegistros > 0)
+        {
+            <div class="hc-paginacion">
+                <div class="hc-conteo">
+                    <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
+                    <span>
+                        Mostrando <strong>@desde – @hasta</strong> de
+                        <strong>@totalRegistros</strong> atenciones médicas registradas
+                    </span>
+                </div>
+
+                <nav class="hc-paginas" aria-label="Páginas de atenciones">
+                    <button type="button"
+                            class="hc-pagina hc-navegar"
+                            disabled="@(paginaActual <= 1)"
+                            @onclick="() => paginaActual--">
+                        <i class="bi bi-chevron-left"></i>
+                        Anterior
+                    </button>
+
+                    @for (var p = 1; p <= totalPaginas; p++)
+                    {
+                        var pagina = p;
+
+                        <button type="button"
+                                class="hc-pagina @(paginaActual == pagina ? "hc-pagina-activa" : "")"
+                                aria-label="Página @pagina"
+                                aria-current="@(paginaActual == pagina ? "page" : null)"
+                                @onclick="() => paginaActual = pagina">
+                            @pagina
+                        </button>
+                    }
+
+                    <button type="button"
+                            class="hc-pagina hc-navegar"
+                            disabled="@(paginaActual >= totalPaginas)"
+                            @onclick="() => paginaActual++">
+                        Siguiente
+                        <i class="bi bi-chevron-right"></i>
+                    </button>
+                </nav>
+            </div>
+        }
+    </div>
+</div>
+
+
+<DetalleAtencion_popUp_paciente @bind-Visible="mostrarAtencion"
+                                Datos="detalleAtencion" />
+
+@code {
+    private HistoriaClinicaRestService historiaServicio = new();
+    private PacienteRestService pacienteServicio = new();
+    private EspecialidadRestService especialidadServicio = new();
+
+    private int PacienteIdPorDefecto => UserSession.PersonaId ?? 0;
+    private int pacienteIdActual;
+
+    private string nombrePaciente = "Paciente";
+    private bool cargando = true;
+
+    private string textoBusqueda = "";
+    private string especialidadSel = "all";
+    private int paginaActual = 1;
+    private const int TamanoPagina = 5;
+
+    private List<AtencionMedicaDto> listaAtenciones = new();
+    private List<Opcion> especialidades = new() { new("all", "Todas las Especialidades") };
+
+    private bool mostrarAtencion;
+    private AtencionDetalleVM? detalleAtencion;
+
+    [SupplyParameterFromQuery(Name = "atencionId")]
+    public int? AtencionId { get; set; }
+
+    private void ReiniciarPagina()
+    {
+        paginaActual = 1;
+    }
+
+    private void LimpiarBusqueda()
+    {
+        textoBusqueda = string.Empty;
+        paginaActual = 1;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        cargando = true;
+        try
+        {
+            var pac = await pacienteServicio.ObtenerPorIdAsync(PacienteIdPorDefecto);
+            if (pac != null)
+            {
+                pacienteIdActual = pac.Id;
+                nombrePaciente = pac.NombreCompleto;
+            }
+
+            var historia = await historiaServicio.ObtenerPorPacienteAsync(pacienteIdActual);
+            if (historia != null)
+            {
+                if (historia.Paciente != null) nombrePaciente = historia.Paciente.NombreCompleto;
+                listaAtenciones = historia.Atenciones ?? new List<AtencionMedicaDto>();
+            }
+
+            var espList = await especialidadServicio.ListarAsync();
+            especialidades = new List<Opcion> { new("all", "Todas las Especialidades") };
+            if (espList != null && espList.Any())
+            {
+                foreach (var esp in espList.Distinct())
+                {
+                    especialidades.Add(new Opcion(esp, FormatearEspecialidad(esp)));
+                }
+            }
+            else
+            {
+                foreach (var esp in Enum.GetValues<TipoEspecialidad>())
+                {
+                    especialidades.Add(new Opcion(esp.ToString(), FormatearEspecialidad(esp.ToString())));
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[HistoriaClinica_paciente] Error al cargar: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+        }
+
+        VerificarParametroAtencion();
+    }
+
+    protected override void OnParametersSet()
+    {
+        VerificarParametroAtencion();
+    }
+
+    private void VerificarParametroAtencion()
+    {
+        if (AtencionId.HasValue && listaAtenciones.Any())
+        {
+            var atencion = listaAtenciones.FirstOrDefault(a => a.IdAtencion == AtencionId.Value);
+            if (atencion != null)
+            {
+                VerDocumento(atencion);
+            }
+        }
+    }
+
+    private void VerDocumento(AtencionMedicaDto a)
+    {
+        var medicoNombre = a.CitaAsociada?.Medico?.NombreCompleto ?? "Dr(a). Médico Asignado";
+        var esp = a.CitaAsociada?.Medico?.Especialidad ?? "Medicina General";
+        var fechaHora = DateTime.TryParse(a.FechaHora, out var dt) ? dt : DateTime.Now;
+
+        detalleAtencion = new AtencionDetalleVM
+        {
+            Id = a.IdAtencion,
+            Medico = medicoNombre,
+            Especialidad = esp,
+            FechaHora = fechaHora,
+            Completada = a.Completada,
+            Analisis = a.Analisis,
+            Indicaciones = a.Indicaciones,
+            Diagnosticos = a.Diagnosticos?.Select(d => new DiagnosticoVM
+            {
+                Codigo = d.Codigo,
+                Descripcion = d.Descripcion
+            }).ToList() ?? new List<DiagnosticoVM>(),
+            Recetas = a.Recetas?.Select(r => new RecetaVM
+            {
+                FechaEmision = DateOnly.TryParse(r.FechaEmision, out var f) ? f : DateOnly.FromDateTime(DateTime.Now),
+                Medicamentos = r.Receta?.Select(m => new MedicamentoVM
+                {
+                    Nombre = m.Medicamento?.NombreMedicamento ?? "Medicamento",
+                    Instrucciones = $"{m.Dosis} - {m.DuracionTratamiento}"
+                }).ToList() ?? new List<MedicamentoVM>()
+            }).ToList() ?? new List<RecetaVM>(),
+            Triaje = a.Triaje != null ? new TriajeVM
+            {
+                PesoKg = a.Triaje.PesoKg,
+                TallaMetros = a.Triaje.TallaMetros,
+                PresionArterial = a.Triaje.PresionArterial,
+                TemperaturaCelsius = a.Triaje.TemperaturaCelsius,
+                FrecuenciaCardiacaLpm = a.Triaje.FrecuenciaCardiacaLpm,
+                FechaHora = DateTime.TryParse(a.Triaje.FechaHora, out var th) ? th : DateTime.Now,
+                Enfermero = a.Triaje.EnfermeroResponsable?.NombreCompleto
+            } : null
+        };
+
+        mostrarAtencion = true;
+    }
+
+    private IEnumerable<AtencionMedicaDto> AtencionesFiltradas =>
+        listaAtenciones.Where(a =>
+        {
+            var esp = a.CitaAsociada?.Medico?.Especialidad ?? "";
+            if (especialidadSel != "all" && !esp.Contains(especialidadSel, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            if (string.IsNullOrWhiteSpace(textoBusqueda))
+                return true;
+
+            var med = a.CitaAsociada?.Medico?.NombreCompleto ?? "";
+            var diag = string.Join(" ", a.Diagnosticos?.Select(d => $"{d.Codigo} {d.Descripcion}") ?? Enumerable.Empty<string>());
+            var textoCompleto = $"{med} {esp} {a.Analisis} {a.Indicaciones} {diag} {a.FechaHora}";
+
+            return textoCompleto.Contains(textoBusqueda.Trim(), StringComparison.OrdinalIgnoreCase);
+        });
+
+    private int totalRegistros => AtencionesFiltradas.Count();
+    private int totalPaginas => Math.Max(1, (int)Math.Ceiling((double)totalRegistros / TamanoPagina));
+    private int desde => totalRegistros == 0 ? 0 : (paginaActual - 1) * TamanoPagina + 1;
+    private int hasta => Math.Min(paginaActual * TamanoPagina, totalRegistros);
+
+    private IEnumerable<AtencionMedicaDto> AtencionesPaginadas =>
+        AtencionesFiltradas.Skip((paginaActual - 1) * TamanoPagina).Take(TamanoPagina);
+
+    private sealed record Opcion(string Clave, string Texto);
+
+    private static string FormatearEspecialidad(string e) => e.Replace("_", " ") switch
+    {
+        "MEDICINA GENERAL" => "Medicina General",
+        "CIRUGIA CARDIOVASCULAR" => "Cardiología",
+        "GINECOLOGIA" => "Ginecología",
+        "TRAUMATOLOGIA" => "Traumatología",
+        "OFTALMOLOGIA" => "Oftalmología",
+        "NUTRICION" => "Nutrición",
+        "UROLOGIA" => "Urología",
+        "MEDICINA INTERNA" => "Medicina Interna",
+        _ => CultureInfo.CurrentCulture.TextInfo.ToTitleCase(e.ToLowerInvariant().Replace("_", " "))
+    };
+}

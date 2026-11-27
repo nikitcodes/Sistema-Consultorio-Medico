@@ -1,0 +1,42 @@
+@if (Visible)
+{
+    <div class="vz-dialog-backdrop" @onclick="OnCancel">
+        <div class="vz-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="@TitleId" @onclick:stopPropagation="true">
+            <div class="vz-dialog__header">
+                <h2 id="@TitleId" class="vz-dialog__title">@Title</h2>
+                <button type="button" class="btn-close" aria-label="Cerrar" @onclick="OnCancel"></button>
+            </div>
+            <div class="vz-dialog__body">
+                @if (ChildContent is not null)
+                {
+                    @ChildContent
+                }
+                else
+                {
+                    <p class="mb-0">@Message</p>
+                }
+            </div>
+            <div class="vz-dialog__footer">
+                <button type="button" class="btn btn-outline-secondary" @onclick="OnCancel">@CancelText</button>
+                @if (OnConfirm.HasDelegate)
+                {
+                    <button type="button" class="btn @ConfirmButtonClass" @onclick="OnConfirm">@ConfirmText</button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public string Title { get; set; } = "Confirmar acción";
+    [Parameter] public string? Message { get; set; }
+    [Parameter] public string ConfirmText { get; set; } = "Confirmar";
+    [Parameter] public string CancelText { get; set; } = "Cancelar";
+    [Parameter] public string ConfirmButtonClass { get; set; } = "btn-danger";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private string TitleId { get; } = $"vz-dialog-{Guid.NewGuid():N}";
+}

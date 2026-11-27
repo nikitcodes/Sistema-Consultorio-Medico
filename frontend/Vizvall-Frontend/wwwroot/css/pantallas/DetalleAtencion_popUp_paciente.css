@@ -1,0 +1,278 @@
+/* DetalleAtencion_popUp_paciente — Tokenized for Light & Dark modes */
+.da-fondo {
+    position: fixed;
+    inset: 0;
+    z-index: var(--vz-z-modal-backdrop);
+    background-color: var(--vz-backdrop);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--vz-space-4);
+}
+
+.da-modal {
+    width: 100%;
+    max-width: 740px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background-color: var(--vz-surface);
+    color: var(--vz-text);
+    border: 1px solid var(--vz-border);
+    border-radius: var(--vz-radius-xl);
+    box-shadow: var(--vz-shadow-lg);
+}
+
+.da-cabecera {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--vz-space-3);
+    padding: var(--vz-space-5) var(--vz-space-6) var(--vz-space-4);
+    border-bottom: 1px solid var(--vz-border);
+}
+
+.da-seccion {
+    color: var(--vz-primary-text);
+    font-size: var(--vz-text-xs);
+    font-weight: 700;
+    margin-bottom: var(--vz-space-1);
+}
+
+.da-cabecera h2 {
+    font-size: var(--vz-text-xl);
+    font-weight: 700;
+    margin: 0 0 var(--vz-space-1);
+    color: var(--vz-text);
+}
+
+.da-fecha,
+.da-etiqueta {
+    color: var(--vz-text-muted);
+    font-size: var(--vz-text-xs);
+}
+
+.da-cerrar {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--vz-border);
+    border-radius: var(--vz-radius-md);
+    background-color: var(--vz-surface-subtle);
+    color: var(--vz-text);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color var(--vz-duration-fast) var(--vz-ease), color var(--vz-duration-fast) var(--vz-ease);
+}
+
+.da-cerrar:hover {
+    background-color: var(--vz-danger-soft);
+    color: var(--vz-danger-text);
+}
+
+.da-contenido {
+    padding: var(--vz-space-5) var(--vz-space-6);
+}
+
+.da-profesional {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--vz-space-3);
+    margin-bottom: var(--vz-space-5);
+}
+
+.da-nombre {
+    font-weight: 700;
+    font-size: var(--vz-text-md);
+    color: var(--vz-text);
+}
+
+.da-especialidad {
+    color: var(--vz-primary-text);
+    font-size: var(--vz-text-sm);
+    font-weight: 600;
+}
+
+.da-estado {
+    border-radius: var(--vz-radius-full);
+    padding: 0.3rem 0.7rem;
+    font-size: var(--vz-text-xs);
+    font-weight: 700;
+}
+
+.da-completada {
+    background-color: var(--vz-success-soft);
+    color: var(--vz-success-text);
+    border: 1px solid var(--vz-success-border);
+}
+
+.da-proceso {
+    background-color: var(--vz-info-soft);
+    color: var(--vz-info-text);
+    border: 1px solid var(--vz-info-border);
+}
+
+.da-bloque {
+    margin-bottom: var(--vz-space-5);
+}
+
+.da-contenido h3 {
+    font-size: var(--vz-text-md);
+    font-weight: 700;
+    margin: 0 0 var(--vz-space-2);
+    color: var(--vz-text);
+}
+
+.da-diagnostico {
+    display: flex;
+    align-items: baseline;
+    gap: var(--vz-space-3);
+    padding: var(--vz-space-2) 0;
+    font-size: var(--vz-text-sm);
+}
+
+.da-cie {
+    background-color: var(--vz-surface-subtle);
+    color: var(--vz-text);
+    border: 1px solid var(--vz-border);
+    border-radius: var(--vz-radius-sm);
+    padding: 0.2rem 0.5rem;
+    font-size: var(--vz-text-xs);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.da-texto {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    margin: 0;
+    font-size: var(--vz-text-sm);
+    line-height: 1.6;
+    color: var(--vz-text-secondary);
+}
+
+.da-vacio {
+    color: var(--vz-text-muted);
+    font-size: var(--vz-text-sm);
+    margin: 0;
+}
+
+.da-indicaciones {
+    background-color: var(--vz-info-soft);
+    border: 1px solid var(--vz-info-border);
+    border-radius: var(--vz-radius-md);
+    padding: var(--vz-space-4);
+    margin-bottom: var(--vz-space-5);
+    color: var(--vz-info-text);
+}
+
+.da-desplegable {
+    border: 1px solid var(--vz-border);
+    border-radius: var(--vz-radius-md);
+    margin-top: var(--vz-space-3);
+    overflow: hidden;
+}
+
+.da-desplegable summary {
+    display: flex;
+    align-items: center;
+    gap: var(--vz-space-2);
+    list-style: none;
+    padding: 0.85rem var(--vz-space-4);
+    background-color: var(--vz-surface-subtle);
+    color: var(--vz-text);
+    font-size: var(--vz-text-sm);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.da-desplegable summary::-webkit-details-marker {
+    display: none;
+}
+
+.da-desplegable[open] summary > i {
+    transform: rotate(180deg);
+}
+
+.da-contador {
+    padding: 0.15rem 0.5rem;
+    background-color: var(--vz-surface);
+    border: 1px solid var(--vz-border);
+    border-radius: var(--vz-radius-full);
+    font-size: var(--vz-text-xs);
+    color: var(--vz-text-secondary);
+}
+
+.da-desplegable-contenido {
+    padding: var(--vz-space-4);
+    background-color: var(--vz-surface);
+}
+
+.da-receta + .da-receta {
+    border-top: 1px solid var(--vz-border);
+    padding-top: var(--vz-space-3);
+    margin-top: var(--vz-space-3);
+}
+
+.da-medicamento {
+    font-size: var(--vz-text-sm);
+    padding: 0.35rem 0;
+}
+
+.da-metricas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+    gap: var(--vz-space-3);
+}
+
+.da-metricas > div {
+    background-color: var(--vz-surface-subtle);
+    border: 1px solid var(--vz-border);
+    border-radius: var(--vz-radius-md);
+    padding: var(--vz-space-3);
+}
+
+.da-metricas span,
+.da-metricas strong,
+.da-metricas small {
+    display: block;
+}
+
+.da-metricas span,
+.da-metricas small {
+    color: var(--vz-text-muted);
+    font-size: var(--vz-text-xs);
+}
+
+.da-metricas strong {
+    font-size: var(--vz-text-lg);
+    color: var(--vz-text);
+    margin: 0.25rem 0 0.15rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.da-registro {
+    color: var(--vz-text-muted);
+    font-size: var(--vz-text-xs);
+    margin-top: var(--vz-space-3);
+}
+
+.da-pie {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0 var(--vz-space-6) var(--vz-space-5);
+}
+
+@media (max-width: 575.98px) {
+    .da-cabecera,
+    .da-contenido {
+        padding: var(--vz-space-4);
+    }
+
+    .da-pie {
+        padding: 0 var(--vz-space-4) var(--vz-space-4);
+    }
+}

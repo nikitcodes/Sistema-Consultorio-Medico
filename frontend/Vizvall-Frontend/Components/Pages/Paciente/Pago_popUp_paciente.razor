@@ -1,0 +1,258 @@
+﻿@if (Visible)
+{
+    <div class="vz-backdrop">
+        <div class="vz-dialog"
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="vz-pago-titulo">
+
+            <header class="d-flex justify-content-between mb-3">
+                <h2 id="vz-pago-titulo" class="h5">
+                    Vizvall · Registrar evidencia de pago
+                </h2>
+
+                <button class="btn btn-danger btn-sm"
+                        disabled="@ocupado"
+                        @onclick="Cerrar">
+                    Cerrar
+                </button>
+            </header>
+
+            <div class="vz-monto">
+                @Concepto · S/ @Monto.ToString("N2")
+            </div>
+
+            @if (error != null)
+            {
+                <div class="alert alert-danger" role="alert">
+                    @error
+                </div>
+            }
+
+            <p>
+                Realiza el pago en tu aplicación bancaria y registra aquí la operación.
+                Administración verificará el pago antes de confirmar la cita.
+            </p>
+
+            @if (Bloqueado)
+            {
+                <div class="alert alert-info" role="status">
+                    La evidencia ya fue enviada o el pago está en revisión.
+                    No puedes editarlo.
+                </div>
+            }
+
+            <label for="vz-pagopopuppacient-1" class="form-label">
+                Método de pago
+            </label>
+
+            <select id="vz-pagopopuppacient-1"
+                    class="form-select mb-3"
+                    @bind="metodo"
+                    disabled="@(ocupado || IdPago > 0 || Bloqueado)">
+                <option value="YAPE">Yape</option>
+                <option value="PLIN">Plin</option>
+                <option value="TRANSFERENCIA">Banca móvil o internet</option>
+            </select>
+
+            @if (Info is { } info)
+            {
+                <div class="alert alert-light border">
+                    <strong>@info.Titular</strong>
+                    <div>@info.Banco · @info.NumeroOCuenta</div>
+                    <div>@info.Instrucciones</div>
+                    <small>@info.PoliticaDevolucion</small>
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-warning">
+                    No se pudo obtener una cuenta oficial activa para este método.
+                    Vuelve a abrir el formulario.
+                </div>
+            }
+
+            @if (IdPago == 0)
+            {
+                <label for="vz-pagopopuppacient-2" class="form-label">
+                    Monto a enviar (S/)
+                </label>
+
+                <input id="vz-pagopopuppacient-2"
+                       class="form-control mb-3"
+                       type="number"
+                       value="@Monto.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                       disabled />
+            }
+
+            <label for="vz-pagopopuppacient-3" class="form-label">
+                Código de operación @(metodo is "YAPE" or "PLIN" ? "(6 dígitos)" : "")
+            </label>
+
+            <input id="vz-pagopopuppacient-3"
+                   class="form-control mb-3"
+                   @bind="referencia"
+                   disabled="@(ocupado || Bloqueado)"
+                   autocomplete="off" />
+
+            <label for="vz-pagopopuppacient-4" class="form-label">
+                URL del comprobante (opcional)
+            </label>
+
+            <input id="vz-pagopopuppacient-4"
+                   class="form-control mb-2"
+                   type="url"
+                   @bind="url"
+                   disabled="@(ocupado || Bloqueado)" />
+
+            <small class="text-body-secondary">
+                Puedes registrar el código de operación sin comprobante.
+                No ingreses claves bancarias.
+            </small>
+
+            @if (!Bloqueado)
+            {
+                <button class="btn pago-principal mt-3"
+                        disabled="@(ocupado || Info == null)"
+                        @onclick="Enviar">
+                    @(ocupado ? "Enviando…" : "Enviar a verificación")
+                </button>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    [Parameter] public decimal Monto { get; set; }
+    [Parameter] public string Concepto { get; set; } = "Consulta médica";
+    [Parameter] public int IdPago { get; set; }
+    [Parameter] public string? MetodoActual { get; set; }
+
+    [Parameter] public bool Bloqueado { get; set; }
+
+    [Parameter] public EventCallback OnPagoExitoso { get; set; }
+    [Parameter] public EventCallback<PagoResultado> OnPagoConfirmado { get; set; }
+
+    public class PagoResultado
+    {
+        public string MetodoPago { get; set; } = "YAPE";
+        public decimal MontoPagado { get; set; }
+        public string CodigoAprobacion { get; set; } = "";
+        public string? ComprobanteUrl { get; set; }
+    }
+
+    private readonly PagoRestService servicio = new();
+    private List<InfoPagoClinicaDto> cuentas = new();
+
+    private InfoPagoClinicaDto? Info =>
+        cuentas.FirstOrDefault(x => x.Activo && x.MetodoPago == metodo);
+
+    private string metodo = "YAPE";
+    private string referencia = "";
+    private string url = "";
+    private string? error;
+
+    private bool ocupado;
+    private bool anterior;
+    private decimal montoEnviado;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Visible && !anterior)
+        {
+            referencia = "";
+            url = "";
+            error = null;
+            montoEnviado = Monto;
+            metodo = MetodoActual ?? "YAPE";
+
+            cuentas = await servicio.InfoClinicaAsync();
+            error = servicio.UltimoError;
+        }
+
+        anterior = Visible;
+    }
+
+    private async Task Cerrar()
+    {
+        if (!ocupado)
+        {
+            await VisibleChanged.InvokeAsync(false);
+        }
+    }
+
+    private async Task Enviar()
+    {
+        if (ocupado || Bloqueado)
+        {
+            return;
+        }
+
+        error = null;
+        referencia = referencia.Trim();
+
+        if (string.IsNullOrWhiteSpace(referencia) ||
+            ((metodo is "YAPE" or "PLIN") &&
+             (referencia.Length != 6 || referencia.Any(c => c < '0' || c > '9'))))
+        {
+            error = "Ingresa un código de operación válido; Yape y Plin requieren 6 dígitos.";
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(url) &&
+            (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+             uri.Scheme != "https"))
+        {
+            error = "El comprobante debe ser una URL HTTPS válida.";
+            return;
+        }
+
+        if (IdPago == 0 && (montoEnviado <= 0 || montoEnviado > Monto))
+        {
+            error = "El monto debe ser mayor que cero y no superar el costo de la cita.";
+            return;
+        }
+
+        ocupado = true;
+
+        try
+        {
+            if (IdPago > 0)
+            {
+                var pago = await servicio.EvidenciaAsync(
+                    IdPago,
+                    referencia,
+                    string.IsNullOrWhiteSpace(url) ? null : url.Trim(),
+                    null);
+
+                if (pago == null)
+                {
+                    throw new InvalidOperationException(
+                        servicio.UltimoError ?? "No se pudo registrar la evidencia.");
+                }
+            }
+
+            await OnPagoConfirmado.InvokeAsync(new PagoResultado
+            {
+                MontoPagado = montoEnviado,
+                MetodoPago = metodo,
+                CodigoAprobacion = referencia,
+                ComprobanteUrl = string.IsNullOrWhiteSpace(url) ? null : url.Trim()
+            });
+
+            await OnPagoExitoso.InvokeAsync();
+            await VisibleChanged.InvokeAsync(false);
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            ocupado = false;
+        }
+    }
+}

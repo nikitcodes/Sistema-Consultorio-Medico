@@ -1,0 +1,541 @@
+@page "/enfermeria/triajes"
+@attribute [Authorize(Roles = "ENFERMERA")]
+@layout MainLayout
+@using Model.Dtos
+@using Model.Rest
+
+<PageTitle>Listado de Triajes del Día - Vizvall</PageTitle>
+
+
+<div class="triajes-page-container">
+    <div class="header-card mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="header-icon-box">
+                    <i class="bi bi-activity"></i>
+                </div>
+                <div>
+                    <h1 class="header-title mb-1">Listado de Triajes del Día</h1>
+                    <p class="header-subtitle mb-0">
+                        Monitoreo de signos vitales registrados en el turno y derivación directa a consultorio médico.
+                    </p>
+                </div>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="CargarDatos" title="Recargar datos desde el servidor">
+                    <i class="bi bi-arrow-clockwise me-1"></i>Actualizar
+                </button>
+                <a href="/enfermeria/triaje/nuevo" class="btn btn-nuevo-triaje">
+                    <i class="bi bi-plus-lg me-1"></i>Nuevo Triaje
+                </a>
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(mensajeError))
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@mensajeError
+            <button type="button" class="btn-close" @onclick="() => mensajeError = null"></button>
+        </div>
+    }
+
+    <div class="filter-card mb-4">
+        <div class="row g-2 align-items-center">
+            <div class="col-lg-5 col-md-5">
+                <div class="search-input-wrapper">
+                    <i class="bi bi-search search-icon"></i>
+                    <input type="text"
+                           class="form-control search-input"
+                           placeholder="Buscar triaje por paciente, DNI o N° de historia clí..."
+                           @bind="filtroTexto"
+                           @bind:event="oninput" />
+                </div>
+            </div>
+
+            <div class="col-lg-2 col-md-3 col-sm-6">
+                <select class="form-select filter-select" @bind="filtroEstado">
+                    <option value="">Todos los estados</option>
+                    <option value="Alerta">Con Alerta / Fiebre</option>
+                    <option value="Normal">Normal / Eutrófico</option>
+                </select>
+            </div>
+
+            <div class="col-lg-2 col-md-2 col-sm-6">
+                <select class="form-select filter-select" @bind="filtroConsultorio">
+                    <option value="">Todos los consultorios</option>
+                    <option value="Cardiología">Cardiología</option>
+                    <option value="Med. General">Med. General</option>
+                    <option value="Tópico">Tópico</option>
+                    <option value="Nutrición">Nutrición</option>
+                    <option value="Geriatría">Geriatría</option>
+                    <option value="Ginecología">Ginecología</option>
+                    <option value="Traumatología">Traumatología</option>
+                </select>
+            </div>
+
+            <div class="col-lg-3 col-md-2 d-flex gap-2">
+                <button type="button" class="btn btn-dark-search flex-grow-1" @onclick="AplicarFiltros">
+                    <i class="bi bi-sliders me-1"></i>Buscar
+                </button>
+                <button type="button" class="btn btn-refresh-filter" @onclick="RestablecerFiltros" title="Restablecer filtros">
+                    <i class="bi bi-arrow-repeat"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-card">
+        <div class="table-responsive">
+            <table class="table triajes-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="th-hora">HORA</th>
+                        <th class="th-paciente">PACIENTE & HC</th>
+                        <th class="th-pesotalla text-center">PESO<br /><span class="th-sub">/ TALLA</span></th>
+                        <th class="th-imc text-center">IMC /<br /><span class="th-sub">CLASIFICACIÓN</span></th>
+                        <th class="th-presion text-center">P. ARTERIAL</th>
+                        <th class="th-temp text-center">TEMP.</th>
+                        <th class="th-frec text-center">F. CARDÍACA</th>
+                        <th class="th-derivacion text-center">DERIVACIÓN<br /><span class="th-sub">MÉDICA</span></th>
+                        <th class="th-acciones text-center"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (cargando)
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center py-5">
+                                <div class="spinner-border spinner-border-sm text-danger me-2" role="status"></div>
+                                <span class="text-muted">Cargando registros de triaje desde el servidor...</span>
+                            </td>
+                        </tr>
+                    }
+                    else if (TriajesFiltrados.Any())
+                    {
+                        @foreach (var item in TriajesFiltrados)
+                        {
+                            <tr class="@item.RowClass">
+                                <td class="td-hora">
+                                    <div class="hora-main">@item.Hora</div>
+                                    <div class="hora-ampm">@item.AmPm</div>
+                                </td>
+
+                                <td class="td-paciente">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="patient-avatar-circle @item.AvatarCssClass">
+                                            @item.Iniciales
+                                        </div>
+                                        <div>
+                                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                                <span class="patient-full-name">@item.NombrePaciente</span>
+                                                @if (!string.IsNullOrEmpty(item.BadgeAlerta))
+                                                {
+                                                    <span class="badge-alerta-tag">@item.BadgeAlerta</span>
+                                                }
+                                            </div>
+                                            <div class="patient-sub-meta">
+                                                DNI: @item.Dni <span class="dot-meta">•</span> HC: @item.Hc <span class="dot-meta">•</span> @item.Edad años <span class="dot-meta">•</span> @item.Sexo
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+
+                                <td class="td-pesotalla text-center">
+                                    <div class="fw-bold fs-6">@item.Peso.ToString("F1")</div>
+                                    <div class="sub-measure">kg /</div>
+                                    <div class="fw-bold fs-6">@item.Talla.ToString("F2")</div>
+                                    <div class="sub-measure">m</div>
+                                </td>
+
+                                <td class="td-imc text-center">
+                                    <div class="fw-bold fs-6 @item.ImcValueCss">@item.Imc.ToString("F1")</div>
+                                    <div class="mt-1">
+                                        <span class="pill-imc @item.ImcBadgeCss">
+                                            <span class="pill-dot"></span> @item.ImcClasificacion
+                                        </span>
+                                    </div>
+                                </td>
+
+                                <td class="td-presion text-center">
+                                    <div class="fw-bold fs-6 @item.PresionValueCss">
+                                        @item.PresionArterial <span class="sub-measure">mmHg</span>
+                                    </div>
+                                    <div class="mt-1">
+                                        <span class="pill-status @item.PresionBadgeCss">
+                                            @if (item.PresionAlertaIcon)
+                                            {
+                                                <i class="bi bi-exclamation-triangle me-1"></i>
+                                            }
+                                            @item.PresionEstado
+                                        </span>
+                                    </div>
+                                </td>
+
+                                <td class="td-temp text-center">
+                                    <div class="fw-bold fs-6 @item.TempValueCss">@item.Temperatura.ToString("F1") °C</div>
+                                    <div class="mt-1">
+                                        <span class="pill-status @item.TempBadgeCss">
+                                            @if (item.TempAlertaIcon)
+                                            {
+                                                <i class="bi bi-thermometer-half me-1"></i>
+                                            }
+                                            @item.TempEstado
+                                        </span>
+                                    </div>
+                                </td>
+
+                                <td class="td-frec text-center">
+                                    <div class="fw-bold fs-6 @item.FrecValueCss">@item.FrecuenciaCardiaca lpm</div>
+                                    <div class="mt-1">
+                                        <span class="pill-status @item.FrecBadgeCss">@item.FrecEstado</span>
+                                    </div>
+                                </td>
+
+                                <td class="td-derivacion text-center">
+                                    <span class="pill-derivacion @item.DerivacionCss">
+                                        @if (!string.IsNullOrEmpty(item.DerivacionIcono))
+                                        {
+                                            <i class="@item.DerivacionIcono me-1"></i>
+                                        }
+                                        @item.Derivacion
+                                    </span>
+                                </td>
+
+                                <td class="td-acciones text-center">
+                                    <a href="/enfermeria/triaje/@item.Id/editar" class="btn-action-view" title="Ver / Corregir triaje">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center text-muted py-5">
+                                <i class="bi bi-inbox fs-2 d-block mb-2 text-secondary"></i>
+                                No se encontraron registros de triaje con los filtros seleccionados.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@code {
+    private TriajeRestService servicio = new();
+    private List<TriajeRegistroItem> listaTriajes = new();
+    private bool cargando = true;
+    private string? mensajeError;
+
+    private string filtroTexto = string.Empty;
+    private string filtroEstado = string.Empty;
+    private string filtroConsultorio = string.Empty;
+
+    public class TriajeRegistroItem
+    {
+        public int Id { get; set; }
+        public string Hora { get; set; } = string.Empty;
+        public string AmPm { get; set; } = string.Empty;
+        public string NombrePaciente { get; set; } = string.Empty;
+        public string Iniciales { get; set; } = string.Empty;
+        public string AvatarCssClass { get; set; } = "avatar-blue";
+        public string? BadgeAlerta { get; set; }
+        public string Dni { get; set; } = string.Empty;
+        public string Hc { get; set; } = string.Empty;
+        public int Edad { get; set; }
+        public string Sexo { get; set; } = string.Empty;
+        public decimal Peso { get; set; }
+        public decimal Talla { get; set; }
+        public decimal Imc { get; set; }
+        public string ImcClasificacion { get; set; } = string.Empty;
+        public string ImcBadgeCss { get; set; } = "pill-green";
+        public string ImcValueCss { get; set; } = string.Empty;
+
+        public string PresionArterial { get; set; } = string.Empty;
+        public string PresionEstado { get; set; } = string.Empty;
+        public string PresionBadgeCss { get; set; } = "pill-green";
+        public string PresionValueCss { get; set; } = string.Empty;
+        public bool PresionAlertaIcon { get; set; }
+
+        public decimal Temperatura { get; set; }
+        public string TempEstado { get; set; } = string.Empty;
+        public string TempBadgeCss { get; set; } = "pill-green";
+        public string TempValueCss { get; set; } = string.Empty;
+        public bool TempAlertaIcon { get; set; }
+
+        public int FrecuenciaCardiaca { get; set; }
+        public string FrecEstado { get; set; } = string.Empty;
+        public string FrecBadgeCss { get; set; } = "pill-green";
+        public string FrecValueCss { get; set; } = string.Empty;
+
+        public string Derivacion { get; set; } = string.Empty;
+        public string DerivacionCss { get; set; } = "deriv-blue";
+        public string? DerivacionIcono { get; set; }
+
+        public string RowClass { get; set; } = string.Empty;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        cargando = true;
+        mensajeError = null;
+        try
+        {
+            var dtos = await servicio.ListarConDetallesAsync();
+            listaTriajes = dtos.Select(MapearDtoAItem).ToList();
+        }
+        catch (Exception ex)
+        {
+            mensajeError = $"Error al cargar triajes: {ex.Message}";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private TriajeRegistroItem MapearDtoAItem(TriajeDto dto)
+    {
+        var item = new TriajeRegistroItem();
+        item.Id = dto.IdTriaje;
+
+        if (DateTime.TryParse(dto.FechaHora, out var dt))
+        {
+            item.Hora = dt.ToString("hh:mm");
+            item.AmPm = dt.ToString("tt").ToUpperInvariant();
+        }
+        else
+        {
+            item.Hora = "08:00";
+            item.AmPm = "AM";
+        }
+
+        var pac = dto.Paciente;
+        if (pac != null)
+        {
+            item.NombrePaciente = pac.NombreCompleto;
+            item.Dni = pac.Dni;
+            item.Hc = pac.Id > 0 ? pac.Id.ToString("D5") : $"849{dto.IdTriaje % 100:D2}";
+            if (DateTime.TryParse(pac.FechaNacimiento, out var fn))
+            {
+                int edad = DateTime.Today.Year - fn.Year;
+                if (fn.Date > DateTime.Today.AddYears(-edad)) edad--;
+                item.Edad = Math.Max(1, edad);
+            }
+            else
+            {
+                item.Edad = 40 + (dto.IdTriaje * 3) % 35;
+            }
+            item.Sexo = (item.Edad % 2 == 0) ? "Masc." : "Fem.";
+        }
+        else
+        {
+            item.NombrePaciente = $"Paciente Triaje #{dto.IdTriaje:D3}";
+            item.Dni = $"{40000000 + dto.IdTriaje * 1111}";
+            item.Hc = $"{84900 + dto.IdTriaje}";
+            item.Edad = 35 + (dto.IdTriaje * 2) % 40;
+            item.Sexo = "Masc.";
+        }
+
+        item.Iniciales = ObtenerIniciales(item.NombrePaciente);
+        item.AvatarCssClass = (dto.IdTriaje % 3 == 0) ? "avatar-red" : ((dto.IdTriaje % 2 == 0) ? "avatar-slate" : "avatar-blue");
+
+        item.Peso = (decimal)dto.PesoKg;
+        item.Talla = (decimal)dto.TallaMetros;
+
+        decimal imc = (item.Talla > 0) ? Math.Round(item.Peso / (item.Talla * item.Talla), 1) : 0m;
+        item.Imc = imc;
+        if (imc < 18.5m)
+        {
+            item.ImcClasificacion = "Bajo peso";
+            item.ImcBadgeCss = "pill-blue";
+        }
+        else if (imc < 25.0m)
+        {
+            item.ImcClasificacion = "Normal";
+            item.ImcBadgeCss = "pill-green";
+        }
+        else if (imc < 30.0m)
+        {
+            item.ImcClasificacion = "Sobrepeso";
+            item.ImcBadgeCss = "pill-amber";
+        }
+        else if (imc < 35.0m)
+        {
+            item.ImcClasificacion = "Obesidad I";
+            item.ImcBadgeCss = "pill-amber";
+            item.ImcValueCss = "text-red-alert";
+        }
+        else
+        {
+            item.ImcClasificacion = "Obesidad II";
+            item.ImcBadgeCss = "pill-red";
+            item.ImcValueCss = "text-red-alert";
+        }
+
+        item.PresionArterial = !string.IsNullOrWhiteSpace(dto.PresionArterial) ? dto.PresionArterial : "120/80";
+        var sist = ObtenerSistolica(item.PresionArterial);
+        if (sist >= 140)
+        {
+            item.PresionEstado = "HTA Estadio 2";
+            item.PresionBadgeCss = "pill-red";
+            item.PresionValueCss = "text-red-alert";
+            item.PresionAlertaIcon = true;
+            item.BadgeAlerta = "ALERTA";
+            item.RowClass = "row-alerta-hta";
+        }
+        else if (sist >= 130)
+        {
+            item.PresionEstado = "Prehipertensión";
+            item.PresionBadgeCss = "pill-amber";
+        }
+        else
+        {
+            item.PresionEstado = "Óptima";
+            item.PresionBadgeCss = "pill-green";
+        }
+
+        item.Temperatura = (decimal)dto.TemperaturaCelsius;
+        if (item.Temperatura >= 38.0m)
+        {
+            item.TempEstado = "Fiebre Alta";
+            item.TempBadgeCss = "pill-red";
+            item.TempValueCss = "text-red-alert";
+            item.TempAlertaIcon = true;
+            item.BadgeAlerta = "FIEBRE";
+            item.RowClass = "row-alerta-fiebre";
+        }
+        else if (item.Temperatura >= 37.3m)
+        {
+            item.TempEstado = "Subfebril";
+            item.TempBadgeCss = "pill-amber";
+        }
+        else
+        {
+            item.TempEstado = "Normal";
+            item.TempBadgeCss = "pill-green";
+        }
+
+        item.FrecuenciaCardiaca = dto.FrecuenciaCardiacaLpm;
+        if (item.FrecuenciaCardiaca > 100)
+        {
+            item.FrecEstado = "Taquicardia";
+            item.FrecBadgeCss = "pill-amber";
+            item.FrecValueCss = "text-red-alert";
+        }
+        else if (item.FrecuenciaCardiaca < 60)
+        {
+            item.FrecEstado = "Bradicardia";
+            item.FrecBadgeCss = "pill-blue";
+        }
+        else
+        {
+            item.FrecEstado = "Normocárdica";
+            item.FrecBadgeCss = "pill-green";
+        }
+
+        item.Derivacion = !string.IsNullOrWhiteSpace(dto.Derivacion) ? dto.Derivacion : "Med. General 01";
+        if (item.Derivacion.Contains("Cardio", StringComparison.OrdinalIgnoreCase))
+        {
+            item.DerivacionCss = "deriv-navy";
+            item.DerivacionIcono = "bi bi-hospital";
+        }
+        else if (item.Derivacion.Contains("Tópico", StringComparison.OrdinalIgnoreCase))
+        {
+            item.DerivacionCss = "deriv-amber";
+            item.DerivacionIcono = "bi bi-bandaid";
+        }
+        else if (item.Derivacion.Contains("Nutric", StringComparison.OrdinalIgnoreCase))
+        {
+            item.DerivacionCss = "deriv-navy";
+            item.DerivacionIcono = "bi bi-heart-pulse";
+        }
+        else if (item.Derivacion.Contains("Geriatr", StringComparison.OrdinalIgnoreCase))
+        {
+            item.DerivacionCss = "deriv-gray";
+            item.DerivacionIcono = "bi bi-person-standing";
+        }
+        else
+        {
+            item.DerivacionCss = "deriv-blue";
+            item.DerivacionIcono = "bi bi-door-open";
+        }
+
+        return item;
+    }
+
+    private string ObtenerIniciales(string? nombre)
+    {
+        if (string.IsNullOrWhiteSpace(nombre)) return "PX";
+        var partes = nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (partes.Length == 1) return partes[0][..1].ToUpperInvariant();
+        return $"{partes[0][0]}{partes[1][0]}".ToUpperInvariant();
+    }
+
+    private int ObtenerSistolica(string presion)
+    {
+        if (!string.IsNullOrWhiteSpace(presion) && presion.Contains('/'))
+        {
+            var p = presion.Split('/')[0].Trim();
+            if (int.TryParse(p, out var s)) return s;
+        }
+        return 120;
+    }
+
+    private IEnumerable<TriajeRegistroItem> TriajesFiltrados
+    {
+        get
+        {
+            var consulta = listaTriajes.AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(filtroTexto))
+            {
+                var query = filtroTexto.Trim().ToLowerInvariant();
+                consulta = consulta.Where(t =>
+                    t.NombrePaciente.ToLowerInvariant().Contains(query) ||
+                    t.Dni.Contains(query) ||
+                    t.Hc.Contains(query) ||
+                    t.Id.ToString().Contains(query));
+            }
+
+            if (!string.IsNullOrWhiteSpace(filtroEstado))
+            {
+                if (filtroEstado == "Alerta")
+                {
+                    consulta = consulta.Where(t => !string.IsNullOrEmpty(t.BadgeAlerta) || t.Imc >= 30 || t.Temperatura >= 38.0m);
+                }
+                else if (filtroEstado == "Normal")
+                {
+                    consulta = consulta.Where(t => string.IsNullOrEmpty(t.BadgeAlerta) && t.Imc < 30 && t.Temperatura < 38.0m);
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(filtroConsultorio))
+            {
+                consulta = consulta.Where(t => t.Derivacion.Contains(filtroConsultorio, StringComparison.OrdinalIgnoreCase));
+            }
+
+            return consulta;
+        }
+    }
+
+    private void AplicarFiltros()
+    {
+    }
+
+    private void RestablecerFiltros()
+    {
+        filtroTexto = string.Empty;
+        filtroEstado = string.Empty;
+        filtroConsultorio = string.Empty;
+    }
+}

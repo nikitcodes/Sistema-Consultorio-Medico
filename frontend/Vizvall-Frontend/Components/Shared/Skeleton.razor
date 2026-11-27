@@ -1,0 +1,52 @@
+<div class="vz-skeleton-group @CssClass" role="status" aria-busy="true" aria-label="@AriaLabel">
+    @if (Variant == "table")
+    {
+        <div class="vz-skeleton-table">
+            @for (int r = 0; r < Rows; r++)
+            {
+                <div class="vz-skeleton-table__row">
+                    @for (int c = 0; c < Columns; c++)
+                    {
+                        <span class="vz-skeleton vz-skeleton--line" style="width: @(c == 0 ? "18%" : c == Columns - 1 ? "14%" : "22%")"></span>
+                    }
+                </div>
+            }
+        </div>
+    }
+    else if (Variant == "card")
+    {
+        <div class="vz-skeleton-card">
+            <div class="vz-skeleton vz-skeleton--title"></div>
+            @for (int i = 0; i < Rows; i++)
+            {
+                <div class="vz-skeleton vz-skeleton--line"></div>
+            }
+        </div>
+    }
+    else if (Variant == "hero")
+    {
+        <div class="vz-skeleton-hero">
+            <div class="vz-skeleton vz-skeleton--avatar"></div>
+            <div class="vz-skeleton-hero__lines">
+                <div class="vz-skeleton vz-skeleton--title"></div>
+                <div class="vz-skeleton vz-skeleton--line"></div>
+            </div>
+        </div>
+    }
+    else
+    {
+        @for (int i = 0; i < Rows; i++)
+        {
+            <div class="vz-skeleton vz-skeleton--line @(i == Rows - 1 ? "vz-skeleton--short" : "")"></div>
+        }
+    }
+    <span class="visually-hidden">@AriaLabel</span>
+</div>
+
+@code {
+    [Parameter] public string Variant { get; set; } = "lines";
+    [Parameter] public int Rows { get; set; } = 3;
+    [Parameter] public int Columns { get; set; } = 4;
+    [Parameter] public string AriaLabel { get; set; } = "Cargando contenido...";
+    [Parameter] public string? CssClass { get; set; }
+}

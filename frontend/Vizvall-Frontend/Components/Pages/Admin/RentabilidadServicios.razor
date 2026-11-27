@@ -1,0 +1,149 @@
+﻿@page "/admin/rentabilidad"
+@attribute [Authorize(Roles = "ADMINISTRADOR")]
+@layout MainLayout
+
+<PageTitle>Rentabilidad por Servicio - Vizvall</PageTitle>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h1 class="h5 fw-bold mb-0">Rentabilidad de Servicios</h1>
+        <button class="btn btn-outline-danger btn-sm" @onclick="CargarDatos">Actualizar</button>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Servicio</th>
+                        <th>Tipo de Servicio</th>
+                        <th>Tarifa (S/)</th>
+                        <th>Costo Operativo / Pago al Médico (S/)</th>
+                        <th>Ganancia del Centro (S/)</th>
+                        <th>Margen Porcentual (%)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (cargando)
+                    {
+                        <tr><td colspan="6" class="text-center py-3"><div class="spinner-border spinner-border-sm text-danger me-2"></div>Cargando rentabilidad...</td></tr>
+                    }
+                    else if (!listaItems.Any())
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-3">No hay datos para mostrar</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var item in listaItems)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@item.NombreServicio</td>
+                                <td><span class="badge bg-secondary-subtle text-dark">@item.TipoServicio</span></td>
+                                <td>@item.MontoFacturado.ToString("N2")</td>
+                                <td>@item.CostoOperativoOPagoMedico.ToString("N2")</td>
+                                <td class="text-success fw-bold">@item.GananciaCentroMedico.ToString("N2")</td>
+                                <td>
+                                    <span class="badge @(item.MargenPorcentual >= 50 ? "bg-success" : "bg-primary")">
+                                        @item.MargenPorcentual.ToString("N1")%
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@code {
+    private ReporteRestService reporteServicio = new();
+    private ProcedimientoCardioRestService cardioServicio = new();
+    private ProcedimientoEcoRestService ecoServicio = new();
+    private ExamenLaboratorioRestService labServicio = new();
+
+    private List<ItemReporteVentaDto> listaItems = new();
+    private bool cargando = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarDatos();
+    }
+
+    private async Task CargarDatos()
+    {
+        cargando = true;
+        listaItems.Clear();
+
+        try
+        {
+            var repHoy = await reporteServicio.ObtenerRentabilidadHoyAsync();
+            if (repHoy?.Items != null && repHoy.Items.Any())
+            {
+                listaItems = repHoy.Items;
+            }
+            else
+            {
+                var repPeriodo = await reporteServicio.ObtenerFinancieroAsync("2026-01-01", "2026-12-31");
+                if (repPeriodo?.Items != null && repPeriodo.Items.Any())
+                {
+                    listaItems = repPeriodo.Items;
+                }
+                else
+                {
+                    var cardios = await cardioServicio.ListarAsync();
+                    foreach (var c in cardios)
+                    {
+                        double costo = c.CostoInsumosEspeciales + c.HonorarioCirujano;
+                        double ganancia = Math.Max(0, c.PrecioBase - costo);
+                        listaItems.Add(new ItemReporteVentaDto
+                        {
+                            NombreServicio = c.TipoCuracion,
+                            TipoServicio = "CARDIOVASCULAR",
+                            MontoFacturado = c.PrecioBase,
+                            CostoOperativoOPagoMedico = costo,
+                            GananciaCentroMedico = ganancia
+                        });
+                    }
+
+                    var ecos = await ecoServicio.ListarAsync();
+                    foreach (var e in ecos)
+                    {
+                        double costo = e.CostoInsumosEcografo + e.BonificacionMedico;
+                        double ganancia = Math.Max(0, e.PrecioBase - costo);
+                        listaItems.Add(new ItemReporteVentaDto
+                        {
+                            NombreServicio = $"Ecografía {e.RegionAnatomica}",
+                            TipoServicio = "ECOGRAFIA",
+                            MontoFacturado = e.PrecioBase,
+                            CostoOperativoOPagoMedico = costo,
+                            GananciaCentroMedico = ganancia
+                        });
+                    }
+
+                    var labs = await labServicio.ListarAsync();
+                    foreach (var l in labs)
+                    {
+                        double costo = l.PrecioBase * 0.20;
+                        double ganancia = l.PrecioBase * 0.80;
+                        listaItems.Add(new ItemReporteVentaDto
+                        {
+                            NombreServicio = l.Nombre,
+                            TipoServicio = "LABORATORIO",
+                            MontoFacturado = l.PrecioBase,
+                            CostoOperativoOPagoMedico = costo,
+                            GananciaCentroMedico = ganancia
+                        });
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Rentabilidad] Error: {ex.Message}");
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+}

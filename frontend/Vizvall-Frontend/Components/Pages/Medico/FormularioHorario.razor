@@ -1,0 +1,134 @@
+﻿@page "/medico/agenda/nuevo"
+@page "/medico/agenda/{Id:int}/editar"
+@attribute [Authorize(Roles = "MEDICO")]
+@layout MainLayout
+@inject NavigationManager NavManager
+
+<PageTitle>Formulario de Horario - Vizvall</PageTitle>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white py-3">
+        <h1 class="h5 fw-bold mb-0">@(Id.HasValue ? "Editar Franja Horaria" : "Nueva Franja Horaria")</h1>
+    </div>
+    <div class="card-body">
+        <EditForm Model="modelo" OnValidSubmit="Guardar">
+            <DataAnnotationsValidator />
+            
+            @if (!string.IsNullOrEmpty(mensajeError))
+            {
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    @mensajeError
+                    <button type="button" class="btn-close" @onclick="() => mensajeError = null"></button>
+                </div>
+            }
+
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label for="vz-formulariohorari-1" class="form-label fw-semibold">Fecha</label>
+                    <InputDate id="vz-formulariohorari-1" class="form-control" @bind-Value="modelo.Fecha" />
+                    <ValidationMessage For="@(() => modelo.Fecha)" class="text-danger small" />
+                </div>
+                <div class="col-md-4">
+                    <label for="vz-formulariohorari-2" class="form-label fw-semibold">Hora de inicio</label>
+                    <InputDate id="vz-formulariohorari-2" Type="InputDateType.Time" class="form-control" @bind-Value="modelo.HoraInicio" />
+                    <ValidationMessage For="@(() => modelo.HoraInicio)" class="text-danger small" />
+                </div>
+                <div class="col-md-4">
+                    <label for="vz-formulariohorari-3" class="form-label fw-semibold">Hora de fin</label>
+                    <InputDate id="vz-formulariohorari-3" Type="InputDateType.Time" class="form-control" @bind-Value="modelo.HoraFin" />
+                    <ValidationMessage For="@(() => modelo.HoraFin)" class="text-danger small" />
+                </div>
+            </div>
+            
+            <div class="d-flex gap-2 mt-4">
+                <button type="submit" class="btn btn-danger" disabled="@guardando">
+                    @if (guardando)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1"></span>
+                    }
+                    Guardar
+                </button>
+                <a href="/medico/agenda" class="btn btn-outline-secondary">Cancelar</a>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int? Id { get; set; }
+    
+    private HorarioPlantillaRestService servicio = new();
+    private HorarioFormModel modelo = new();
+    private string? mensajeError;
+    private bool guardando = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id.HasValue && Id.Value > 0)
+        {
+            try
+            {
+                var horario = await servicio.ObtenerPorIdAsync(Id.Value);
+                if (horario != null)
+                {
+                    if (DateTime.TryParse(horario.Fecha, out var f)) modelo.Fecha = f;
+                    if (TimeOnly.TryParse(horario.HoraInicio, out var hi)) modelo.HoraInicio = hi;
+                    if (TimeOnly.TryParse(horario.HoraFin, out var hf)) modelo.HoraFin = hf;
+                }
+                else
+                {
+                    mensajeError = "No se encontró el horario solicitado.";
+                }
+            }
+            catch (Exception ex)
+            {
+                mensajeError = $"Error al cargar horario: {ex.Message}";
+            }
+        }
+    }
+
+    private async Task Guardar()
+    {
+        mensajeError = null;
+        guardando = true;
+
+        try
+        {
+            var dto = new HorarioDisponibilidadDto
+            {
+                IdHorario = Id ?? 0,
+                Fecha = modelo.Fecha?.ToString("yyyy-MM-dd"),
+                HoraInicio = modelo.HoraInicio?.ToString("HH:mm:ss"),
+                HoraFin = modelo.HoraFin?.ToString("HH:mm:ss"),
+                EstaReservado = false
+            };
+
+            bool ok;
+            if (Id.HasValue && Id.Value > 0)
+            {
+                ok = await servicio.ActualizarAsync(Id.Value, dto);
+            }
+            else
+            {
+                ok = await servicio.InsertarAsync(dto);
+            }
+
+            if (ok)
+            {
+                NavManager.NavigateTo("/medico/agenda");
+            }
+            else
+            {
+                mensajeError = $"Error al guardar: {servicio.UltimoError ?? "respuesta no exitosa del servidor"}";
+            }
+        }
+        catch (Exception ex)
+        {
+            mensajeError = $"Excepción al guardar: {ex.Message}";
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+}

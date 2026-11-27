@@ -1,0 +1,122 @@
+﻿@page "/admin/servicios/cardiovascular/nuevo"
+@page "/admin/servicios/cardiovascular/{Id:int}/editar"
+@attribute [Authorize(Roles = "ADMINISTRADOR")]
+@layout MainLayout
+@inject NavigationManager Navigation
+
+<PageTitle>Formulario Procedimiento Cardiovascular - Vizvall</PageTitle>
+
+<div class="card border-0 shadow-sm rounded-3">
+    <div class="card-header bg-white py-3">
+        <h1 class="h5 fw-bold mb-0">@(Id.HasValue ? "Editar Procedimiento Cardiovascular" : "Nuevo Procedimiento Cardiovascular")</h1>
+    </div>
+    <div class="card-body">
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <div class="alert alert-danger" role="alert">
+                @mensajeError
+            </div>
+        }
+
+        <EditForm Model="modelo" OnValidSubmit="Guardar">
+            <DataAnnotationsValidator />
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label for="vz-formularioproced-1" class="form-label fw-semibold">Tipo de Curación</label>
+                    <InputText id="vz-formularioproced-1" class="form-control" @bind-Value="modelo.TipoCuracion" />
+                    <ValidationMessage For="@(() => modelo.TipoCuracion)" class="text-danger small" />
+                </div>
+                <div class="col-md-3">
+                    <label for="vz-formularioproced-2" class="form-label fw-semibold">Tarifa (S/)</label>
+                    <InputNumber id="vz-formularioproced-2" class="form-control" @bind-Value="modelo.Tarifa" />
+                    <ValidationMessage For="@(() => modelo.Tarifa)" class="text-danger small" />
+                </div>
+                <div class="col-md-3">
+                    <label for="vz-formularioproced-3" class="form-label fw-semibold">Costo de Insumos (S/)</label>
+                    <InputNumber id="vz-formularioproced-3" class="form-control" @bind-Value="modelo.CostoInsumos" />
+                    <ValidationMessage For="@(() => modelo.CostoInsumos)" class="text-danger small" />
+                </div>
+                <div class="col-md-3">
+                    <label for="vz-formularioproced-4" class="form-label fw-semibold">Honorario del Cirujano (S/)</label>
+                    <InputNumber id="vz-formularioproced-4" class="form-control" @bind-Value="modelo.HonorarioCirujano" />
+                    <ValidationMessage For="@(() => modelo.HonorarioCirujano)" class="text-danger small" />
+                </div>
+            </div>
+            <div class="d-flex gap-2 mt-4">
+                <button type="submit" class="btn btn-danger">Guardar</button>
+                <a href="/admin/servicios/cardiovascular" class="btn btn-outline-secondary">Cancelar</a>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int? Id { get; set; }
+    private ProcedimientoCardioServicioFormModel modelo = new();
+    private ProcedimientoCardioRestService servicio = new();
+    private ProcedimientoCardiovascularDto? dtoExistente;
+    private string? codigoExistente;
+    private string? mensajeError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id.HasValue && Id.Value > 0)
+        {
+            dtoExistente = await servicio.ObtenerPorIdAsync(Id.Value);
+            if (dtoExistente != null)
+            {
+                codigoExistente = dtoExistente.Codigo;
+                modelo.TipoCuracion = dtoExistente.TipoCuracion;
+                modelo.Tarifa = (decimal)dtoExistente.PrecioBase;
+                modelo.CostoInsumos = (decimal)dtoExistente.CostoInsumosEspeciales;
+                modelo.HonorarioCirujano = (decimal)dtoExistente.HonorarioCirujano;
+            }
+        }
+    }
+
+    private async Task Guardar()
+    {
+        mensajeError = null;
+        var dto = dtoExistente ?? new ProcedimientoCardiovascularDto();
+        dto.IdServicio = Id ?? 0;
+        dto.Codigo = string.IsNullOrWhiteSpace(dto.Codigo) ? (codigoExistente ?? ("PC-ESC-" + (DateTime.Now.Ticks % 1000).ToString("D3"))) : dto.Codigo;
+        dto.Nombre = string.IsNullOrWhiteSpace(modelo.TipoCuracion) ? "Procedimiento Cardiovascular" : modelo.TipoCuracion;
+        dto.PrecioBase = (double)(modelo.Tarifa ?? 0);
+        dto.TipoServicio = "PROCEDIMIENTO_CARDIOVASCULAR";
+        dto.TipoCuracion = modelo.TipoCuracion;
+        dto.CostoInsumosEspeciales = (double)(modelo.CostoInsumos ?? 0);
+        dto.HonorarioCirujano = (double)(modelo.HonorarioCirujano ?? 0);
+
+        if (dto.CirujanoResponsable == null || dto.CirujanoResponsable.Id == 0)
+        {
+            dto.CirujanoResponsable = new MedicoEspecialistaDto
+            {
+                Id = 23,
+                Nombres = "Karin Milagros",
+                Apellidos = "Barrios Peña",
+                Especialidad = "CIRUGIA_CARDIOVASCULAR"
+            };
+        }
+
+        bool ok;
+        if (Id.HasValue && Id.Value > 0)
+        {
+            ok = await servicio.ActualizarAsync(Id.Value, dto);
+        }
+        else
+        {
+            ok = await servicio.InsertarAsync(dto);
+        }
+
+        if (ok)
+        {
+            Navigation.NavigateTo("/admin/servicios/cardiovascular");
+        }
+        else
+        {
+            mensajeError = !string.IsNullOrWhiteSpace(servicio.UltimoError)
+                ? $"Error del backend: {servicio.UltimoError}"
+                : "No se pudo registrar/actualizar el procedimiento cardiovascular en el backend.";
+        }
+    }
+}
